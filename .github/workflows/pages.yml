@@ -23,9 +23,10 @@ jobs:
         uses: actions/checkout@v4
       - name: Prepare Pages artifact
         run: |
-          mkdir -p dist/PLT
+          mkdir -p dist/PLT dist/CoreLog
           cp index.html dist/index.html
           cp -R PLT/. dist/PLT/
+          cp -R CoreLog/. dist/CoreLog/
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -10,6 +10,26 @@ axial core, block, and irregular-lump specimens, and reports Is, Is(50), and est
 The calculator is a static HTML, CSS, and JavaScript app with no build dependencies. Its source is
 published at [sameeraphy.github.io/engineering-tools/PLT/](https://sameeraphy.github.io/engineering-tools/PLT/).
 
+## Core Log Builder
+
+The browser-only Core Log Builder is in [`CoreLog/`](./CoreLog/). It lets users add core-box
+photos, mark individual tray runs, assign measured-depth intervals and image direction, then
+create zones with rock name, grain size, colour, texture, moisture, strength, weathering,
+alteration, defects, stratigraphic unit, geological structure, and other notes. Borehole location
+can be entered manually or filled from browser GPS. Projects autosave in the current browser and
+can be exported or imported as JSON. Uploaded photos and locations are not sent to a server.
+GPS capture is projected to GDA2020 / MGA Zone 55 (EPSG:7855) for indicative location only; browser
+GPS does not provide the survey-grade datum epoch/realization needed for precise survey coordinates.
+Manual location entries are preserved as entered.
+
+Depth is mapped evenly across each marked run. Users should represent core loss as an
+unphotographed interval and verify depth contacts against field records before reporting.
+The vertical log preserves run-image proportions and derives a common display scale from source
+photo resolution. Its 50–300% zoom controls keep the depth axis aligned, always show two-decimal
+depth labels, and place run labels beside the core images rather than over them. Export PDF opens
+the browser print dialog; choose “Save as PDF” to save a report with the vertical log on the left
+and entered layer details alongside it.
+
 ## Publishing
 
 The GitHub Actions workflow publishes the repository's static files to GitHub Pages. New tools can

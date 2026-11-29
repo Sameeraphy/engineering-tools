@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Build a depth-scaled photographic rock core log in your browser."
+    />
+    <title>Core Log Builder | Sameera Jayathunge</title>
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      let savedTheme = null;
+      try {
+        savedTheme = localStorage.getItem("site-theme");
+      } catch {
+        console.warn("Could not read the saved theme preference.");
+      }
+
+      document.documentElement.dataset.theme =
+        savedTheme === "light" || savedTheme === "dark"
+          ? savedTheme
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="https://sameeraphy.github.io/">Sameera Jayathunge</a>
+      <nav aria-label="Main navigation">
+        <a href="https://sameeraphy.github.io/">Main site</a>
+        <a href="../">Engineering tools</a>
+      </nav>
+      <button id="themeToggle" class="theme-toggle" type="button">Dark mode</button>
+    </header>
+
+    <main class="tool-shell">
+      <header class="page-heading">
+        <p class="eyebrow">Geotechnical engineering</p>
+        <h1>Core Log Builder</h1>
+        <p class="intro">
+          Turn core-box photos into a depth-scaled vertical log. Mark tray runs, set their depth
+          intervals, then select and describe geological zones.
+        </p>
+      </header>
+
+      <section class="project-toolbar panel" aria-label="Project controls">
+        <label class="project-name-field" for="projectName">
+          <span>Project / borehole</span>
+          <input id="projectName" type="text" maxlength="100" value="New borehole" />
+        </label>
+        <div class="project-location-field">
+          <label for="projectLocation">Borehole location</label>
+          <div class="location-input-row">
+            <input
+              id="projectLocation"
+              type="text"
+              maxlength="200"
+              placeholder="Enter a location or latitude, longitude"
+            />
+            <button id="useGpsButton" class="button secondary" type="button">Use GPS</button>
+          </div>
+          <span class="location-hint">
+            GPS is shown in GDA2020 / MGA Zone 55 (EPSG:7855). Browser GPS is indicative, not a
+            survey-grade datum transformation; verify against survey control. Manual entries are
+            stored as entered.
+          </span>
+        </div>
+        <div class="project-actions">
+          <button id="newProjectButton" class="button secondary" type="button">New project</button>
+          <button id="exportProjectButton" class="button secondary" type="button">
+            Export project
+          </button>
+          <button id="exportPdfButton" class="button secondary" type="button">Export PDF</button>
+          <label class="button secondary file-button" for="importProjectInput">
+            Import project
+          </label>
+          <input id="importProjectInput" class="visually-hidden" type="file" accept=".json,application/json" />
+        </div>
+        <p id="projectStatus" class="project-status" role="status" aria-live="polite">
+          Loading this browser's saved project…
+        </p>
+      </section>
+
+      <p class="privacy-note">
+        Photos, logs, and location stay in this browser. Export a project file to back it up or move
+        it to another device. Export PDF opens the print dialog; choose “Save as PDF” for a report
+        with the vertical log and entered layer details.
+      </p>
+
+      <div class="workspace">
+        <section class="panel log-panel" aria-labelledby="logHeading">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Depth view</p>
+              <h2 id="logHeading">Vertical core log</h2>
+            </div>
+            <div class="log-tools">
+              <div class="zoom-controls" role="group" aria-label="Core log zoom">
+                <button id="zoomOutButton" class="button secondary" type="button" aria-label="Zoom out" disabled>
+                  −
+                </button>
+                <output id="zoomLevel" class="zoom-level" aria-live="polite">100%</output>
+                <button id="zoomInButton" class="button secondary" type="button" aria-label="Zoom in" disabled>
+                  +
+                </button>
+                <button id="resetZoomButton" class="button secondary" type="button" disabled>
+                  Reset
+                </button>
+              </div>
+              <button id="drawZoneButton" class="button" type="button" disabled>
+                Draw layer interval
+              </button>
+            </div>
+          </div>
+          <p id="logInstructions" class="helper-text">
+            Add core runs to build the depth view. Depth increases downwards.
+          </p>
+          <div id="logScroll" class="log-scroll" aria-label="Scrollable depth-scaled core log">
+            <div id="logDiagram" class="log-diagram">
+              <div id="depthAxis" class="depth-axis" aria-hidden="true"></div>
+              <div
+                id="coreTrack"
+                class="core-track"
+                role="group"
+                aria-label="Core column; use Draw layer interval, then drag to define a depth zone"
+              ></div>
+              <p id="logEmpty" class="log-empty">Upload a core-box photo and mark a run to begin.</p>
+            </div>
+          </div>
+          <p class="engineering-note">
+            Core images keep their original proportions and use a common display scale derived from
+            source photo resolution. Depth mapping assumes each marked row is distributed evenly
+            across its entered interval. Represent core loss as an unphotographed interval and verify
+            depth contacts against field records before reporting.
+          </p>
+        </section>
+
+        <section class="panel editor-panel" aria-label="Photo, run, and layer details">
+          <div class="panel-tabs" role="tablist" aria-label="Log editor">
+            <button
+              id="imagesTab"
+              class="panel-tab is-active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="imagesPanel"
+            >Images &amp; runs</button>
+            <button
+              id="zonesTab"
+              class="panel-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="zonesPanel"
+            >Layer details</button>
+          </div>
+
+          <section id="imagesPanel" class="tab-panel" role="tabpanel" aria-labelledby="imagesTab">
+            <h2>Core-box photos</h2>
+            <p class="helper-text">
+              Add one or more tray photos. Select a photo, then drag over a single core row to mark
+              its bounds.
+            </p>
+            <label class="button upload-button" for="photoInput">Add core-box photos</label>
+            <input
+              id="photoInput"
+              class="visually-hidden"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+            />
+            <p class="fine-print">JPEG, PNG, or WebP; maximum 25 MB per image.</p>
+            <div id="photoList" class="photo-list" aria-label="Uploaded photos"></div>
+            <p id="photoEmpty" class="empty-message">No photos added yet.</p>
+
+            <div id="photoEditor" class="photo-editor" hidden>
+              <div class="photo-editor-heading">
+                <h3 id="activePhotoName">Photo</h3>
+                <button id="removePhotoButton" class="text-button danger-text" type="button">
+                  Remove photo
+                </button>
+              </div>
+              <div id="photoStage" class="photo-stage">
+                <div class="photo-canvas">
+                  <img id="photoPreview" alt="Selected core-box photo for run marking" />
+                  <svg id="photoOverlay" class="photo-overlay" aria-label="Drag to mark a core run"></svg>
+                </div>
+              </div>
+              <div class="marking-controls">
+                <button id="markRunButton" class="button secondary" type="button" aria-pressed="false">
+                  Mark a core row
+                </button>
+                <p id="markInstructions" class="helper-text">
+                  Mark the core only; exclude row labels and tray dividers.
+                </p>
+              </div>
+
+              <form id="runForm" class="edit-form" hidden>
+                <h3 id="runFormHeading">Run depth interval</h3>
+                <label>
+                  Run label
+                  <input id="runLabel" type="text" maxlength="60" required />
+                </label>
+                <div class="form-pair">
+                  <label>
+                    Top depth (m)
+                    <input id="runTopDepth" type="number" min="0" max="500" step="0.01" required />
+                  </label>
+                  <label>
+                    Bottom depth (m)
+                    <input id="runBottomDepth" type="number" min="0" max="500" step="0.01" required />
+                  </label>
+                </div>
+                <label>
+                  Shallow-to-deep direction in photo
+                  <select id="runDirection">
+                    <option value="ltr">Left to right</option>
+                    <option value="rtl">Right to left</option>
+                  </select>
+                </label>
+                <p class="fine-print">
+                  Set the top and bottom measured depths for this row. For alternating tray rows,
+                  choose the direction that follows the core sequence.
+                </p>
+                <div class="form-actions">
+                  <button id="saveRunButton" class="button" type="submit">Add run</button>
+                  <button id="cancelRunButton" class="button secondary" type="button">Cancel</button>
+                </div>
+              </form>
+
+              <div class="run-list-section">
+                <h3>Marked runs</h3>
+                <div id="runList" class="run-list"></div>
+                <p id="runEmpty" class="empty-message">No runs marked in this project.</p>
+              </div>
+            </div>
+          </section>
+
+          <section
+            id="zonesPanel"
+            class="tab-panel"
+            role="tabpanel"
+            aria-labelledby="zonesTab"
+            hidden
+          >
+            <h2>Layer details</h2>
+            <p class="helper-text">
+              Draw a depth interval on the core log or select an existing layer. Adjust the depth
+              contacts and add the available lithology, condition, and geological descriptions.
+            </p>
+            <div id="zoneFormContainer" class="zone-form-container" hidden>
+              <form id="zoneForm" class="edit-form">
+                <h3 id="zoneFormHeading">Describe layer</h3>
+                <div class="form-pair">
+                  <label>
+                    Top depth (m)
+                    <input id="zoneTopDepth" type="number" min="0" max="500" step="0.01" required />
+                  </label>
+                  <label>
+                    Bottom depth (m)
+                    <input id="zoneBottomDepth" type="number" min="0" max="500" step="0.01" required />
+                  </label>
+                </div>
+                <label>
+                  Rock name
+                  <input
+                    id="rockName"
+                    type="text"
+                    list="rockNameOptions"
+                    maxlength="100"
+                    placeholder="Type a rock name or choose from the list"
+                    required
+                  />
+                </label>
+                <datalist id="rockNameOptions">
+                  <option value="Andesite"></option>
+                  <option value="Basalt"></option>
+                  <option value="Breccia"></option>
+                  <option value="Chert"></option>
+                  <option value="Conglomerate"></option>
+                  <option value="Dolerite"></option>
+                  <option value="Dolomite"></option>
+                  <option value="Gabbro"></option>
+                  <option value="Gneiss"></option>
+                  <option value="Granite"></option>
+                  <option value="Granodiorite"></option>
+                  <option value="Limestone"></option>
+                  <option value="Marble"></option>
+                  <option value="Mudstone"></option>
+                  <option value="Phyllite"></option>
+                  <option value="Quartzite"></option>
+                  <option value="Rhyolite"></option>
+                  <option value="Sandstone"></option>
+                  <option value="Schist"></option>
+                  <option value="Serpentinite"></option>
+                  <option value="Shale"></option>
+                  <option value="Siltstone"></option>
+                  <option value="Slate"></option>
+                  <option value="Tuff"></option>
+                </datalist>
+                <div class="form-pair">
+                  <label>
+                    Grain size and type
+                    <select id="grainSizeAndType">
+                      <option value=""></option>
+                      <option>Coarse grained</option>
+                      <option>Medium grained</option>
+                      <option>Fine grained</option>
+                    </select>
+                  </label>
+                  <label>
+                    Colour
+                    <input id="colour" type="text" maxlength="100" />
+                  </label>
+                </div>
+                <label>
+                  Texture and fabric
+                  <textarea id="textureFabric" rows="3" maxlength="1000"></textarea>
+                </label>
+                <label>
+                  Features, inclusions and minor components
+                  <textarea id="featuresInclusionsMinorComponents" rows="3" maxlength="1000"></textarea>
+                </label>
+                <div class="form-pair">
+                  <label>
+                    Moisture content
+                    <select id="moistureContent">
+                      <option value=""></option>
+                      <option>Dry</option>
+                      <option>Moist</option>
+                      <option>Wet</option>
+                    </select>
+                  </label>
+                  <label>
+                    Durability
+                    <input id="durability" type="text" maxlength="150" />
+                  </label>
+                </div>
+                <label>
+                  Rock material strength
+                  <select id="rockMaterialStrength">
+                    <option value=""></option>
+                    <option>Very Low</option>
+                    <option>Low</option>
+                    <option>Medium</option>
+                    <option>High</option>
+                    <option>Very High</option>
+                    <option>Extremely High</option>
+                  </select>
+                </label>
+                <label>
+                  Degree of weathering
+                  <select id="degreeWeathering">
+                    <option value=""></option>
+                    <option>Fresh (FR)</option>
+                    <option>Slightly Weathered (SW)</option>
+                    <option>Moderately Weathered (MW)</option>
+                    <option>Highly Weathered (HW)</option>
+                    <option>Extremely Weathered (XW)</option>
+                  </select>
+                </label>
+                <label>
+                  Degree of alteration
+                  <select id="degreeAlteration">
+                    <option value=""></option>
+                    <option>Slightly Altered</option>
+                    <option>Moderately Altered</option>
+                    <option>Highly Altered</option>
+                    <option>Extremely Altered</option>
+                  </select>
+                </label>
+                <label>
+                  Description of defects
+                  <textarea id="descriptionOfDefects" rows="3" maxlength="1000"></textarea>
+                </label>
+                <label>
+                  Stratigraphic unit
+                  <input id="stratigraphicUnit" type="text" maxlength="150" />
+                </label>
+                <label>
+                  Geological structure
+                  <textarea id="geologicalStructure" rows="3" maxlength="1000"></textarea>
+                </label>
+                <label>
+                  Additional note
+                  <textarea id="zoneNote" rows="3" maxlength="1000" placeholder="Add observations or reminders"></textarea>
+                </label>
+                <p id="zoneValidation" class="form-message" role="status" aria-live="polite"></p>
+                <div class="form-actions">
+                  <button class="button" type="submit">Save layer</button>
+                  <button id="cancelZoneButton" class="button secondary" type="button">Cancel</button>
+                  <button id="deleteZoneButton" class="button danger-button" type="button" hidden>
+                    Delete layer
+                  </button>
+                </div>
+              </form>
+            </div>
+            <p id="zoneEmpty" class="empty-message">
+              No layer selected. Use “Draw layer interval” on the depth view to create one.
+            </p>
+            <div class="zone-list-section">
+              <h3>Logged layers</h3>
+              <div id="zoneList" class="zone-list"></div>
+              <p id="zoneListEmpty" class="empty-message">No layers added yet.</p>
+            </div>
+          </section>
+        </section>
+      </div>
+
+      <section id="pdfReport" class="pdf-report" hidden aria-label="Printable core log report"></section>
+
+      <footer class="site-footer">
+        <span>Sameera Jayathunge · Geotechnical engineering</span>
+        <a href="../">Return to engineering tools</a>
+      </footer>
+    </main>
+
+    <script src="../PLT/theme.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>

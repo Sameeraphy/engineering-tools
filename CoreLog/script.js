@@ -1,0 +1,1751 @@
+const DB_NAME = "sameera-core-log";
+const DB_VERSION = 1;
+const METRES_PER_TICK = 1;
+const DEFAULT_PIXELS_PER_METRE = 160;
+const MAX_PIXELS_PER_METRE = 8000;
+const MIN_LOG_ZOOM = 0.5;
+const MAX_LOG_ZOOM = 3;
+const LOG_ZOOM_STEP = 0.25;
+const MIN_DEPTH_MARK_SPACING = 64;
+const MAX_DEPTH_MARKS = 5000;
+const PDF_PIXELS_PER_METRE = 75;
+const PDF_PAGE_DEPTH_METRES = 8.5;
+const MAX_DEPTH = 500;
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
+const MAX_PROJECT_BYTES = 150 * 1024 * 1024;
+const ZONE_COLOURS = ["#6d5bd0", "#15827a", "#c77b18", "#b34e68", "#4d79a5"];
+const ZONE_DETAIL_FIELDS = [
+  "grainSizeAndType",
+  "colour",
+  "textureFabric",
+  "featuresInclusionsMinorComponents",
+  "moistureContent",
+  "durability",
+  "rockMaterialStrength",
+  "degreeWeathering",
+  "degreeAlteration",
+  "descriptionOfDefects",
+  "stratigraphicUnit",
+  "geologicalStructure",
+  "note",
+];
+const EMPTY_ZONE_DETAILS = Object.fromEntries(ZONE_DETAIL_FIELDS.map((field) => [field, ""]));
+const ZONE_SELECT_OPTIONS = {
+  grainSizeAndType: ["Coarse grained", "Medium grained", "Fine grained"],
+  moistureContent: ["Dry", "Moist", "Wet"],
+  rockMaterialStrength: ["Very Low", "Low", "Medium", "High", "Very High", "Extremely High"],
+  degreeWeathering: [
+    "Fresh (FR)",
+    "Slightly Weathered (SW)",
+    "Moderately Weathered (MW)",
+    "Highly Weathered (HW)",
+    "Extremely Weathered (XW)",
+  ],
+  degreeAlteration: [
+    "Slightly Altered",
+    "Moderately Altered",
+    "Highly Altered",
+    "Extremely Altered",
+  ],
+};
+const GDA2020_MGA_ZONE_55 = "GDA2020 / MGA Zone 55";
+
+const get = (id) => document.getElementById(id);
+const elements = {
+  projectName: get("projectName"),
+  projectLocation: get("projectLocation"),
+  useGpsButton: get("useGpsButton"),
+  exportPdfButton: get("exportPdfButton"),
+  pdfReport: get("pdfReport"),
+  projectStatus: get("projectStatus"),
+  newProjectButton: get("newProjectButton"),
+  exportProjectButton: get("exportProjectButton"),
+  importProjectInput: get("importProjectInput"),
+  photoInput: get("photoInput"),
+  photoList: get("photoList"),
+  photoEmpty: get("photoEmpty"),
+  photoEditor: get("photoEditor"),
+  activePhotoName: get("activePhotoName"),
+  photoPreview: get("photoPreview"),
+  photoOverlay: get("photoOverlay"),
+  removePhotoButton: get("removePhotoButton"),
+  markRunButton: get("markRunButton"),
+  markInstructions: get("markInstructions"),
+  runForm: get("runForm"),
+  runFormHeading: get("runFormHeading"),
+  runLabel: get("runLabel"),
+  runTopDepth: get("runTopDepth"),
+  runBottomDepth: get("runBottomDepth"),
+  runDirection: get("runDirection"),
+  saveRunButton: get("saveRunButton"),
+  cancelRunButton: get("cancelRunButton"),
+  runList: get("runList"),
+  runEmpty: get("runEmpty"),
+  logScroll: get("logScroll"),
+  zoomOutButton: get("zoomOutButton"),
+  zoomInButton: get("zoomInButton"),
+  zoomLevel: get("zoomLevel"),
+  resetZoomButton: get("resetZoomButton"),
+  drawZoneButton: get("drawZoneButton"),
+  logInstructions: get("logInstructions"),
+  logDiagram: get("logDiagram"),
+  depthAxis: get("depthAxis"),
+  coreTrack: get("coreTrack"),
+  logEmpty: get("logEmpty"),
+  imagesTab: get("imagesTab"),
+  zonesTab: get("zonesTab"),
+  imagesPanel: get("imagesPanel"),
+  zonesPanel: get("zonesPanel"),
+  zoneFormContainer: get("zoneFormContainer"),
+  zoneForm: get("zoneForm"),
+  zoneFormHeading: get("zoneFormHeading"),
+  zoneTopDepth: get("zoneTopDepth"),
+  zoneBottomDepth: get("zoneBottomDepth"),
+  rockName: get("rockName"),
+  zoneFields: {
+    grainSizeAndType: get("grainSizeAndType"),
+    colour: get("colour"),
+    textureFabric: get("textureFabric"),
+    featuresInclusionsMinorComponents: get("featuresInclusionsMinorComponents"),
+    moistureContent: get("moistureContent"),
+    durability: get("durability"),
+    rockMaterialStrength: get("rockMaterialStrength"),
+    degreeWeathering: get("degreeWeathering"),
+    degreeAlteration: get("degreeAlteration"),
+    descriptionOfDefects: get("descriptionOfDefects"),
+    stratigraphicUnit: get("stratigraphicUnit"),
+    geologicalStructure: get("geologicalStructure"),
+    note: get("zoneNote"),
+  },
+  zoneValidation: get("zoneValidation"),
+  cancelZoneButton: get("cancelZoneButton"),
+  deleteZoneButton: get("deleteZoneButton"),
+  zoneEmpty: get("zoneEmpty"),
+  zoneList: get("zoneList"),
+  zoneListEmpty: get("zoneListEmpty"),
+};
+
+let database = null;
+let project = createProject();
+let activeImageId = null;
+let selectedRunId = null;
+let selectedZoneId = null;
+let pendingCrop = null;
+let draftZone = null;
+let markingRun = false;
+let drawingZone = false;
+let photoDragStart = null;
+let zoneDragStart = null;
+let saveTimer = null;
+let logRenderToken = 0;
+let pixelsPerMetre = DEFAULT_PIXELS_PER_METRE;
+let zoomFactor = 1;
+const imageUrls = new Map();
+const decodedImages = new Map();
+
+function createProject(name = "New borehole") {
+  return {
+    version: 1,
+    name,
+    location: "",
+    locationSource: "",
+    locationCrs: "",
+    images: [],
+    runs: [],
+    zones: [],
+  };
+}
+
+function createId() {
+  return crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function announce(message, kind = "info") {
+  elements.projectStatus.textContent = message;
+  elements.projectStatus.dataset.kind = kind;
+}
+
+function openDatabase() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) {
+      reject(new Error("This browser does not support local project storage."));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("workspace")) {
+        request.result.createObjectStore("workspace");
+      }
+    };
+    request.onsuccess = () => {
+      database = request.result;
+      resolve(database);
+    };
+    request.onerror = () => {
+      reject(request.error || new Error("Could not open browser storage."));
+    };
+  });
+}
+
+function requestResult(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => {
+      reject(request.error || new Error("A browser storage request failed."));
+    };
+  });
+}
+
+function transactionComplete(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => {
+      reject(transaction.error || new Error("A browser storage transaction failed."));
+    };
+    transaction.onabort = () => {
+      reject(transaction.error || new Error("The browser storage transaction was cancelled."));
+    };
+  });
+}
+
+function isStoredProject(value) {
+  if (
+    !value ||
+    value.version !== 1 ||
+    typeof value.name !== "string" ||
+    (typeof value.location !== "undefined" && typeof value.location !== "string") ||
+    (typeof value.locationSource !== "undefined" &&
+      !["", "manual", "gps"].includes(value.locationSource)) ||
+    (typeof value.locationCrs !== "undefined" &&
+      value.locationCrs !== "" &&
+      value.locationCrs !== GDA2020_MGA_ZONE_55) ||
+    (value.locationSource === "gps" && value.locationCrs !== GDA2020_MGA_ZONE_55) ||
+    !Array.isArray(value.images) ||
+    !Array.isArray(value.runs) ||
+    !Array.isArray(value.zones)
+  ) {
+    return false;
+  }
+
+  const imageIds = new Set(
+    value.images
+      .filter(
+        (image) =>
+          image &&
+          typeof image.id === "string" &&
+          image.blob instanceof Blob &&
+          Number.isInteger(image.width) &&
+          Number.isInteger(image.height),
+      )
+      .map((image) => image.id),
+  );
+  if (imageIds.size !== value.images.length) return false;
+
+  const validInterval = (item) =>
+    Number.isFinite(item.topDepth) &&
+    Number.isFinite(item.bottomDepth) &&
+    item.topDepth >= 0 &&
+    item.bottomDepth > item.topDepth &&
+    item.bottomDepth <= MAX_DEPTH;
+
+  return (
+    value.runs.every(
+      (run) =>
+        run &&
+        typeof run.id === "string" &&
+        imageIds.has(run.imageId) &&
+        typeof run.label === "string" &&
+        ["ltr", "rtl"].includes(run.direction) &&
+        run.crop &&
+        Number.isFinite(run.crop.x) &&
+        Number.isFinite(run.crop.y) &&
+        Number.isFinite(run.crop.width) &&
+        Number.isFinite(run.crop.height) &&
+        run.crop.x >= 0 &&
+        run.crop.y >= 0 &&
+        run.crop.width > 0 &&
+        run.crop.height > 0 &&
+        run.crop.x + run.crop.width <= 1.001 &&
+        run.crop.y + run.crop.height <= 1.001 &&
+        validInterval(run),
+    ) &&
+    value.zones.every(
+      (zone) =>
+        zone &&
+        typeof zone.id === "string" &&
+        typeof zone.rockName === "string" &&
+        typeof zone.note === "string" &&
+        ZONE_DETAIL_FIELDS.every(
+          (field) => typeof zone[field] === "undefined" || typeof zone[field] === "string",
+        ) &&
+        Object.entries(ZONE_SELECT_OPTIONS).every(
+          ([field, options]) =>
+            typeof zone[field] === "undefined" ||
+            zone[field] === "" ||
+            options.includes(zone[field]),
+        ) &&
+        validInterval(zone),
+    )
+  );
+}
+
+function normalizeZone(zone) {
+  return zone && typeof zone === "object" ? { ...EMPTY_ZONE_DETAILS, ...zone } : zone;
+}
+
+function normalizeProject(value) {
+  const location = typeof value.location === "string" ? value.location.slice(0, 200) : "";
+  const locationSource =
+    value.locationSource === "gps" && value.locationCrs === GDA2020_MGA_ZONE_55
+      ? "gps"
+      : location
+        ? "manual"
+        : "";
+  return {
+    ...value,
+    location,
+    locationSource,
+    locationCrs: locationSource === "gps" ? GDA2020_MGA_ZONE_55 : "",
+    zones: value.zones.map(normalizeZone),
+  };
+}
+
+async function loadProject() {
+  try {
+    const db = await openDatabase();
+    const stored = await requestResult(db.transaction("workspace", "readonly")
+      .objectStore("workspace")
+      .get("active"));
+
+    if (stored) {
+      if (!isStoredProject(stored)) {
+        throw new Error("The saved project is not valid. Export it for recovery before starting over.");
+      }
+      project = normalizeProject(stored);
+      activeImageId = project.images[0]?.id || null;
+      announce("Saved project restored from this browser.", "success");
+    } else {
+      announce("Ready. Project changes autosave in this browser.");
+    }
+  } catch (error) {
+    announce(`Local autosave is unavailable: ${error.message} Export your project to keep a backup.`, "error");
+  }
+
+  elements.projectName.value = project.name;
+  renderAll();
+}
+
+async function persistProject() {
+  if (!database) await openDatabase();
+  const transaction = database.transaction("workspace", "readwrite");
+  transaction.objectStore("workspace").put(project, "active");
+  await transactionComplete(transaction);
+  announce("Saved locally in this browser.", "success");
+}
+
+function queueSave() {
+  window.clearTimeout(saveTimer);
+  announce("Unsaved changes…");
+  saveTimer = window.setTimeout(() => {
+    persistProject().catch((error) => {
+      announce(`Autosave failed: ${error.message} Export your project to keep a backup.`, "error");
+    });
+  }, 450);
+}
+
+function photoForId(id) {
+  return project.images.find((image) => image.id === id);
+}
+
+function photoUrl(image) {
+  if (!imageUrls.has(image.id)) {
+    imageUrls.set(image.id, URL.createObjectURL(image.blob));
+  }
+  return imageUrls.get(image.id);
+}
+
+async function decodedImage(image) {
+  if (decodedImages.has(image.id)) return decodedImages.get(image.id);
+  const element = new Image();
+  element.src = photoUrl(image);
+  try {
+    await element.decode();
+  } catch {
+    throw new Error(`Could not decode "${image.name}". Try another image file.`);
+  }
+  decodedImages.set(image.id, element);
+  return element;
+}
+
+function renderAll() {
+  elements.projectName.value = project.name;
+  elements.projectLocation.value = project.location;
+  renderPhotoList();
+  renderPhotoEditor();
+  renderRunList();
+  renderZoneList();
+  renderZoneForm();
+  void renderLog();
+}
+
+function renderPhotoList() {
+  elements.photoList.replaceChildren();
+  elements.photoEmpty.hidden = project.images.length > 0;
+
+  for (const image of project.images) {
+    const card = document.createElement("div");
+    card.className = `photo-card${image.id === activeImageId ? " is-active" : ""}`;
+
+    const select = document.createElement("button");
+    select.className = "photo-select";
+    select.type = "button";
+    select.setAttribute("aria-current", image.id === activeImageId ? "true" : "false");
+    const name = document.createElement("strong");
+    name.textContent = image.name;
+    const details = document.createElement("span");
+    const runCount = project.runs.filter((run) => run.imageId === image.id).length;
+    details.textContent = `${image.width} × ${image.height} px · ${runCount} marked ${runCount === 1 ? "run" : "runs"}`;
+    select.append(name, details);
+    select.addEventListener("click", () => {
+      activeImageId = image.id;
+      selectedRunId = null;
+      pendingCrop = null;
+      setMarkingMode(false);
+      setActivePanel("images");
+      renderAll();
+    });
+
+    const remove = document.createElement("button");
+    remove.className = "remove-photo";
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${image.name} and its marked runs`);
+    remove.addEventListener("click", () => {
+      void removePhoto(image.id);
+    });
+
+    card.append(select, remove);
+    elements.photoList.append(card);
+  }
+}
+
+function renderPhotoEditor() {
+  const image = photoForId(activeImageId);
+  elements.photoEditor.hidden = !image;
+  if (!image) return;
+
+  elements.activePhotoName.textContent = image.name;
+  elements.photoPreview.alt = `Core-box photo: ${image.name}`;
+  if (elements.photoPreview.dataset.imageId !== image.id) {
+    elements.photoPreview.src = photoUrl(image);
+    elements.photoPreview.dataset.imageId = image.id;
+  }
+
+  elements.photoOverlay.setAttribute("viewBox", `0 0 ${image.width} ${image.height}`);
+  elements.photoOverlay.setAttribute("preserveAspectRatio", "none");
+  renderPhotoOverlay();
+}
+
+function renderPhotoOverlay() {
+  const image = photoForId(activeImageId);
+  elements.photoOverlay.replaceChildren();
+  elements.photoOverlay.classList.toggle("is-marking", markingRun);
+  elements.markRunButton.setAttribute("aria-pressed", String(markingRun));
+  elements.markRunButton.textContent = markingRun ? "Cancel marking" : "Mark a core row";
+  elements.markInstructions.textContent = markingRun
+    ? "Drag a rectangle around one core row. Release to set its depth interval."
+    : "Mark the core only; exclude row labels and tray dividers.";
+
+  if (!image) return;
+  const runs = project.runs.filter((run) => run.imageId === image.id);
+  for (const [index, run] of runs.entries()) {
+    const rectangle = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rectangle.setAttribute("x", String(run.crop.x * image.width));
+    rectangle.setAttribute("y", String(run.crop.y * image.height));
+    rectangle.setAttribute("width", String(run.crop.width * image.width));
+    rectangle.setAttribute("height", String(run.crop.height * image.height));
+    rectangle.setAttribute("rx", "3");
+    rectangle.classList.add("photo-run-outline");
+    if (run.id === selectedRunId) rectangle.classList.add("is-selected");
+    rectangle.style.pointerEvents = "none";
+    elements.photoOverlay.append(rectangle);
+
+    const number = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    number.setAttribute("x", String(run.crop.x * image.width + 8));
+    number.setAttribute("y", String(run.crop.y * image.height + 30));
+    number.classList.add("photo-run-number");
+    number.textContent = String(index + 1);
+    number.style.pointerEvents = "none";
+    elements.photoOverlay.append(number);
+  }
+
+  if (pendingCrop) {
+    const rectangle = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rectangle.setAttribute("x", String(pendingCrop.x * image.width));
+    rectangle.setAttribute("y", String(pendingCrop.y * image.height));
+    rectangle.setAttribute("width", String(pendingCrop.width * image.width));
+    rectangle.setAttribute("height", String(pendingCrop.height * image.height));
+    rectangle.setAttribute("rx", "3");
+    rectangle.classList.add("photo-run-outline", "is-pending");
+    rectangle.style.pointerEvents = "none";
+    elements.photoOverlay.append(rectangle);
+  }
+}
+
+function renderRunList() {
+  elements.runList.replaceChildren();
+  const runs = project.runs
+    .filter((run) => run.imageId === activeImageId)
+    .sort((a, b) => a.topDepth - b.topDepth);
+  elements.runEmpty.hidden = runs.length > 0;
+
+  for (const run of runs) {
+    const card = document.createElement("div");
+    card.className = `run-card${run.id === selectedRunId ? " is-editing" : ""}`;
+
+    const select = document.createElement("button");
+    select.className = "run-select";
+    select.type = "button";
+    const name = document.createElement("strong");
+    name.textContent = run.label;
+    const details = document.createElement("span");
+    details.textContent =
+      `${run.topDepth.toFixed(2)}–${run.bottomDepth.toFixed(2)} m · ` +
+      `${run.direction === "ltr" ? "left to right" : "right to left"}`;
+    select.append(name, details);
+    select.addEventListener("click", () => editRun(run.id));
+
+    const remove = document.createElement("button");
+    remove.className = "remove-photo";
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${run.label}`);
+    remove.addEventListener("click", () => {
+      project.runs = project.runs.filter((entry) => entry.id !== run.id);
+      if (selectedRunId === run.id) cancelRunEdit();
+      renderAll();
+      queueSave();
+    });
+
+    card.append(select, remove);
+    elements.runList.append(card);
+  }
+}
+
+function renderZoneList() {
+  elements.zoneList.replaceChildren();
+  elements.zoneListEmpty.hidden = project.zones.length > 0;
+  const zones = [...project.zones].sort((a, b) => a.topDepth - b.topDepth);
+
+  for (const [index, zone] of zones.entries()) {
+    const card = document.createElement("div");
+    card.className = `zone-card${zone.id === selectedZoneId ? " is-selected" : ""}`;
+
+    const select = document.createElement("button");
+    select.className = "zone-select";
+    select.type = "button";
+    const name = document.createElement("strong");
+    name.textContent = zone.rockName;
+    const details = document.createElement("span");
+    details.textContent = `${zone.topDepth.toFixed(2)}–${zone.bottomDepth.toFixed(2)} m`;
+    select.append(name, details);
+    select.addEventListener("click", () => selectZone(zone.id));
+
+    const swatch = document.createElement("span");
+    swatch.className = "zone-swatch";
+    swatch.style.backgroundColor = ZONE_COLOURS[index % ZONE_COLOURS.length];
+    swatch.setAttribute("aria-hidden", "true");
+
+    card.append(select, swatch);
+    elements.zoneList.append(card);
+  }
+}
+
+function setActivePanel(panelName) {
+  const showImages = panelName === "images";
+  elements.imagesTab.classList.toggle("is-active", showImages);
+  elements.zonesTab.classList.toggle("is-active", !showImages);
+  elements.imagesTab.setAttribute("aria-selected", String(showImages));
+  elements.zonesTab.setAttribute("aria-selected", String(!showImages));
+  elements.imagesPanel.hidden = !showImages;
+  elements.zonesPanel.hidden = showImages;
+}
+
+function renderZoneForm() {
+  const zone = draftZone || project.zones.find((entry) => entry.id === selectedZoneId);
+  elements.zoneFormContainer.hidden = !zone;
+  elements.zoneEmpty.hidden = Boolean(zone);
+  if (!zone) return;
+
+  elements.zoneFormHeading.textContent = draftZone ? "Describe new layer" : "Edit layer";
+  elements.zoneTopDepth.value = zone.topDepth.toFixed(2);
+  elements.zoneBottomDepth.value = zone.bottomDepth.toFixed(2);
+  elements.rockName.value = zone.rockName || "";
+  for (const [field, input] of Object.entries(elements.zoneFields)) {
+    input.value = zone[field] || "";
+  }
+  elements.deleteZoneButton.hidden = Boolean(draftZone);
+  elements.zoneValidation.textContent = "";
+  delete elements.zoneValidation.dataset.kind;
+}
+
+function renderZoneBlocks() {
+  const entries = project.zones.map((zone) => ({ zone, draft: false }));
+  if (draftZone) entries.push({ zone: draftZone, draft: true });
+
+  for (const [index, entry] of entries.entries()) {
+    const { zone, draft } = entry;
+    const block = document.createElement("button");
+    block.type = "button";
+    block.className = "zone-block";
+    block.style.top = `${zone.topDepth * pixelsPerMetre}px`;
+    block.style.height = `${Math.max(4, (zone.bottomDepth - zone.topDepth) * pixelsPerMetre)}px`;
+    block.style.setProperty("--zone-color", ZONE_COLOURS[index % ZONE_COLOURS.length]);
+    block.textContent = zone.rockName || "New layer";
+    block.setAttribute(
+      "aria-label",
+      `${zone.rockName || "New layer"}, ${zone.topDepth.toFixed(2)} to ${zone.bottomDepth.toFixed(2)} metres`,
+    );
+    if (draft) {
+      block.classList.add("is-draft");
+    } else if (zone.id === selectedZoneId) {
+      block.classList.add("is-selected");
+    }
+    if (!draft) {
+      block.addEventListener("click", (event) => {
+        event.stopPropagation();
+        selectZone(zone.id);
+      });
+    }
+    elements.coreTrack.append(block);
+  }
+}
+
+function sourcePixelsPerMetre() {
+  const scales = project.runs
+    .map((run) => {
+      const image = photoForId(run.imageId);
+      if (!image) return null;
+      return (run.crop.width * image.width) / (run.bottomDepth - run.topDepth);
+    })
+    .filter((scale) => Number.isFinite(scale) && scale > 0)
+    .sort((a, b) => a - b);
+  if (scales.length === 0) return DEFAULT_PIXELS_PER_METRE;
+
+  const middle = Math.floor(scales.length / 2);
+  const median =
+    scales.length % 2 === 0 ? (scales[middle - 1] + scales[middle]) / 2 : scales[middle];
+  return Math.round(Math.max(DEFAULT_PIXELS_PER_METRE, Math.min(MAX_PIXELS_PER_METRE, median)));
+}
+
+function updateZoomControls() {
+  const hasRuns = project.runs.length > 0;
+  elements.zoomLevel.textContent = `${Math.round(zoomFactor * 100)}%`;
+  elements.zoomOutButton.disabled = !hasRuns || zoomFactor <= MIN_LOG_ZOOM;
+  elements.zoomInButton.disabled = !hasRuns || zoomFactor >= MAX_LOG_ZOOM;
+  elements.resetZoomButton.disabled = !hasRuns || zoomFactor === 1;
+}
+
+function depthTickStep(maxDepth) {
+  if (zoomFactor <= 1 || maxDepth <= 0) return METRES_PER_TICK;
+  const steps = [0.01, 0.02, 0.05, 0.1, 0.25, 0.5, METRES_PER_TICK];
+  return (
+    steps.find(
+      (step) =>
+        step * pixelsPerMetre >= MIN_DEPTH_MARK_SPACING &&
+        Math.ceil(maxDepth / step) <= MAX_DEPTH_MARKS,
+    ) || METRES_PER_TICK
+  );
+}
+
+function setLogZoom(nextZoom) {
+  if (project.runs.length === 0) return;
+  const next = Math.max(MIN_LOG_ZOOM, Math.min(MAX_LOG_ZOOM, nextZoom));
+  if (next === zoomFactor) return;
+
+  const centerDepth =
+    (elements.logScroll.scrollTop + elements.logScroll.clientHeight / 2) / pixelsPerMetre;
+  zoomFactor = next;
+  updateZoomControls();
+  void renderLog();
+  window.requestAnimationFrame(() => {
+    elements.logScroll.scrollTop =
+      centerDepth * pixelsPerMetre - elements.logScroll.clientHeight / 2;
+  });
+}
+
+function renderLog() {
+  const token = ++logRenderToken;
+  if (project.runs.length === 0) zoomFactor = 1;
+  pixelsPerMetre = Math.round(sourcePixelsPerMetre() * zoomFactor);
+  updateZoomControls();
+  const maxDepth = Math.max(
+    0,
+    ...project.runs.map((run) => run.bottomDepth),
+    ...project.zones.map((zone) => zone.bottomDepth),
+    ...(draftZone ? [draftZone.bottomDepth] : []),
+  );
+  const tickStep = depthTickStep(maxDepth);
+  const tickCount = Math.max(1, Math.ceil(maxDepth / tickStep));
+  const height = tickCount * tickStep * pixelsPerMetre;
+
+  elements.logDiagram.style.height = `${height}px`;
+  elements.depthAxis.replaceChildren();
+  elements.coreTrack.replaceChildren();
+  elements.coreTrack.style.height = `${height}px`;
+  elements.drawZoneButton.disabled = project.runs.length === 0;
+  elements.logEmpty.hidden = project.runs.length > 0;
+
+  for (let index = 0; index <= tickCount; index += 1) {
+    const depth = Math.round(index * tickStep * 100) / 100;
+    const mark = document.createElement("div");
+    mark.className = "depth-mark";
+    mark.style.top = `${depth * pixelsPerMetre}px`;
+    const label = document.createElement("span");
+    label.textContent = `${depth.toFixed(2)} m`;
+    mark.append(label);
+    elements.depthAxis.append(mark);
+  }
+
+  const runs = [...project.runs].sort((a, b) => a.topDepth - b.topDepth);
+  void (async () => {
+    try {
+      for (const run of runs) {
+        if (token !== logRenderToken) return;
+        const image = photoForId(run.imageId);
+        if (!image) continue;
+        const imageElement = await decodedImage(image);
+        if (token !== logRenderToken) return;
+
+        const runHeight = (run.bottomDepth - run.topDepth) * pixelsPerMetre;
+        const canvas = createRunCanvas(run, image, imageElement);
+        const runWidth = (runHeight * canvas.width) / canvas.height;
+        canvas.style.top = `${run.topDepth * pixelsPerMetre}px`;
+        canvas.style.height = `${runHeight}px`;
+        canvas.setAttribute(
+          "aria-label",
+          `${run.label}, ${run.topDepth.toFixed(2)} to ${run.bottomDepth.toFixed(2)} metres`,
+        );
+        canvas.title = `${run.label}: ${run.topDepth.toFixed(2)}–${run.bottomDepth.toFixed(2)} m`;
+
+        elements.coreTrack.append(canvas);
+
+        const label = document.createElement("span");
+        label.className = "run-label";
+        label.style.top = `${run.topDepth * pixelsPerMetre + 2}px`;
+        label.style.left = `${(elements.coreTrack.clientWidth + runWidth) / 2 + 8}px`;
+        label.style.right = "auto";
+        label.textContent = run.label;
+        label.setAttribute("aria-hidden", "true");
+        elements.coreTrack.append(label);
+      }
+
+      if (token !== logRenderToken) return;
+      renderZoneBlocks();
+      elements.logInstructions.textContent = drawingZone
+        ? "Drag down the core column to define a layer interval. Depths are in metres."
+        : project.runs.length > 0
+          ? "Select “Draw layer interval”, then drag over the core column. Click a layer to edit it."
+          : "Add core runs to build the depth view. Depth increases downwards.";
+      elements.coreTrack.classList.toggle("is-drawing", drawingZone);
+      elements.drawZoneButton.setAttribute("aria-pressed", String(drawingZone));
+      elements.drawZoneButton.textContent = drawingZone ? "Cancel drawing" : "Draw layer interval";
+    } catch (error) {
+      announce(`Could not render the core log: ${error.message}`, "error");
+    }
+  })();
+}
+
+function createRunCanvas(run, image, imageElement) {
+  const cropX = Math.round(run.crop.x * image.width);
+  const cropY = Math.round(run.crop.y * image.height);
+  const cropWidth = Math.max(1, Math.round(run.crop.width * image.width));
+  const cropHeight = Math.max(1, Math.round(run.crop.height * image.height));
+  const canvas = document.createElement("canvas");
+  canvas.className = "run-image";
+  canvas.width = cropHeight;
+  canvas.height = cropWidth;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("This browser could not create the core preview.");
+  context.translate(canvas.width / 2, canvas.height / 2);
+  context.rotate(run.direction === "ltr" ? Math.PI / 2 : -Math.PI / 2);
+  context.drawImage(
+    imageElement,
+    cropX,
+    cropY,
+    cropWidth,
+    cropHeight,
+    -cropWidth / 2,
+    -cropHeight / 2,
+    cropWidth,
+    cropHeight,
+  );
+  return canvas;
+}
+
+function setMarkingMode(enabled) {
+  markingRun = enabled;
+  photoDragStart = null;
+  elements.photoOverlay.classList.toggle("is-marking", enabled);
+  elements.markRunButton.setAttribute("aria-pressed", String(enabled));
+  elements.markRunButton.textContent = enabled ? "Cancel marking" : "Mark a core row";
+  elements.markInstructions.textContent = enabled
+    ? "Drag a rectangle around one core row. Release to set its depth interval."
+    : "Mark the core only; exclude row labels and tray dividers.";
+  renderPhotoOverlay();
+}
+
+function photoPoint(event) {
+  const image = photoForId(activeImageId);
+  const bounds = elements.photoOverlay.getBoundingClientRect();
+  if (!image || bounds.width <= 0 || bounds.height <= 0) return null;
+  return {
+    x: Math.max(0, Math.min(image.width, ((event.clientX - bounds.left) / bounds.width) * image.width)),
+    y: Math.max(0, Math.min(image.height, ((event.clientY - bounds.top) / bounds.height) * image.height)),
+  };
+}
+
+function setPendingCrop(start, end) {
+  const image = photoForId(activeImageId);
+  if (!image) return;
+  const left = Math.min(start.x, end.x);
+  const top = Math.min(start.y, end.y);
+  const width = Math.abs(end.x - start.x);
+  const height = Math.abs(end.y - start.y);
+  if (width < 12 || height < 12) {
+    announce("The marked row is too small. Drag around the full core row.", "error");
+    return;
+  }
+
+  pendingCrop = {
+    x: left / image.width,
+    y: top / image.height,
+    width: width / image.width,
+    height: height / image.height,
+  };
+  setMarkingMode(false);
+  openRunForm();
+}
+
+function defaultRunTop() {
+  return Math.max(0, ...project.runs.map((run) => run.bottomDepth));
+}
+
+function openRunForm(run = null) {
+  selectedRunId = run?.id || null;
+  if (run) {
+    pendingCrop = run.crop;
+  } else {
+    const top = defaultRunTop();
+    elements.runLabel.value = `Run ${project.runs.length + 1}`;
+    elements.runTopDepth.value = top.toFixed(2);
+    elements.runBottomDepth.value = (top + 1).toFixed(2);
+    elements.runDirection.value = "ltr";
+  }
+
+  elements.runFormHeading.textContent = run ? "Edit run depth interval" : "Run depth interval";
+  elements.saveRunButton.textContent = run ? "Save run" : "Add run";
+  elements.runForm.hidden = false;
+  if (run) {
+    elements.runLabel.value = run.label;
+    elements.runTopDepth.value = run.topDepth.toFixed(2);
+    elements.runBottomDepth.value = run.bottomDepth.toFixed(2);
+    elements.runDirection.value = run.direction;
+  }
+  setMarkingMode(false);
+  renderRunList();
+  renderPhotoOverlay();
+  elements.runLabel.focus();
+}
+
+function cancelRunEdit() {
+  selectedRunId = null;
+  pendingCrop = null;
+  elements.runForm.reset();
+  elements.runForm.hidden = true;
+  renderRunList();
+  renderPhotoOverlay();
+}
+
+function overlaps(interval, entries, exceptId = null) {
+  return entries.some(
+    (entry) =>
+      entry.id !== exceptId &&
+      interval.topDepth < entry.bottomDepth - 0.0001 &&
+      entry.topDepth < interval.bottomDepth - 0.0001,
+  );
+}
+
+function validInterval(topDepth, bottomDepth) {
+  return (
+    Number.isFinite(topDepth) &&
+    Number.isFinite(bottomDepth) &&
+    topDepth >= 0 &&
+    bottomDepth > topDepth &&
+    bottomDepth <= MAX_DEPTH &&
+    bottomDepth - topDepth >= 0.05
+  );
+}
+
+function saveRun(event) {
+  event.preventDefault();
+  const image = photoForId(activeImageId);
+  const topDepth = Number(elements.runTopDepth.value);
+  const bottomDepth = Number(elements.runBottomDepth.value);
+  const existing = project.runs.find((run) => run.id === selectedRunId);
+
+  if (!image || !pendingCrop) {
+    announce("Mark a core row in the selected photo before adding the run.", "error");
+    return;
+  }
+  if (!validInterval(topDepth, bottomDepth)) {
+    announce(`Enter a valid interval between 0 and ${MAX_DEPTH} m; bottom must be at least 0.05 m deeper.`, "error");
+    return;
+  }
+
+  const candidate = {
+    id: existing?.id || createId(),
+    imageId: image.id,
+    label: elements.runLabel.value.trim(),
+    topDepth,
+    bottomDepth,
+    direction: elements.runDirection.value,
+    crop: pendingCrop,
+  };
+  if (!candidate.label) {
+    announce("Enter a label for this core run.", "error");
+    return;
+  }
+  if (overlaps(candidate, project.runs, candidate.id)) {
+    announce("This depth interval overlaps another marked run. Adjust the depth contacts first.", "error");
+    return;
+  }
+
+  if (existing) {
+    project.runs = project.runs.map((run) => (run.id === existing.id ? candidate : run));
+  } else {
+    project.runs.push(candidate);
+  }
+  project.runs.sort((a, b) => a.topDepth - b.topDepth);
+  cancelRunEdit();
+  renderAll();
+  queueSave();
+}
+
+function editRun(id) {
+  const run = project.runs.find((entry) => entry.id === id);
+  if (!run) return;
+  activeImageId = run.imageId;
+  selectedZoneId = null;
+  draftZone = null;
+  setActivePanel("images");
+  renderPhotoList();
+  renderPhotoEditor();
+  renderRunList();
+  openRunForm(run);
+}
+
+async function removePhoto(id) {
+  const image = photoForId(id);
+  if (!image) return;
+  const runCount = project.runs.filter((run) => run.imageId === id).length;
+  const message = runCount > 0
+    ? `Remove "${image.name}" and its ${runCount} marked ${runCount === 1 ? "run" : "runs"}?`
+    : `Remove "${image.name}"?`;
+  if (!window.confirm(message)) return;
+
+  URL.revokeObjectURL(imageUrls.get(id) || "");
+  imageUrls.delete(id);
+  decodedImages.delete(id);
+  project.images = project.images.filter((entry) => entry.id !== id);
+  project.runs = project.runs.filter((run) => run.imageId !== id);
+  if (activeImageId === id) activeImageId = project.images[0]?.id || null;
+  if (project.runs.some((run) => run.id === selectedRunId)) selectedRunId = null;
+  pendingCrop = null;
+  elements.runForm.hidden = true;
+  setMarkingMode(false);
+  renderAll();
+  queueSave();
+}
+
+function setActiveZone(zone) {
+  selectedZoneId = zone.id;
+  draftZone = null;
+  setActivePanel("zones");
+  renderZoneForm();
+  renderZoneList();
+  void renderLog();
+}
+
+function selectZone(id) {
+  const zone = project.zones.find((entry) => entry.id === id);
+  if (zone) setActiveZone(zone);
+}
+
+function renderZoneDraft() {
+  if (!draftZone) return;
+  setActivePanel("zones");
+  renderZoneForm();
+  void renderLog();
+}
+
+function saveZone(event) {
+  event.preventDefault();
+  const topDepth = Number(elements.zoneTopDepth.value);
+  const bottomDepth = Number(elements.zoneBottomDepth.value);
+  const rockName = elements.rockName.value.trim();
+  const details = Object.fromEntries(
+    Object.entries(elements.zoneFields).map(([field, input]) => [field, input.value.trim()]),
+  );
+  const original = project.zones.find((zone) => zone.id === selectedZoneId);
+
+  if (!validInterval(topDepth, bottomDepth)) {
+    showZoneError(`Enter a valid interval between 0 and ${MAX_DEPTH} m; bottom must be at least 0.05 m deeper.`);
+    return;
+  }
+  if (!rockName) {
+    showZoneError("Enter a rock name for this layer.");
+    return;
+  }
+
+  const candidate = {
+    id: draftZone?.id || original?.id || createId(),
+    topDepth,
+    bottomDepth,
+    rockName,
+    ...details,
+  };
+  if (overlaps(candidate, project.zones, candidate.id)) {
+    showZoneError("This layer overlaps another logged layer. Adjust the depth contacts first.");
+    return;
+  }
+
+  if (original) {
+    project.zones = project.zones.map((zone) => (zone.id === original.id ? candidate : zone));
+  } else {
+    project.zones.push(candidate);
+  }
+  project.zones.sort((a, b) => a.topDepth - b.topDepth);
+  draftZone = null;
+  selectedZoneId = candidate.id;
+  renderAll();
+  queueSave();
+}
+
+function showZoneError(message) {
+  elements.zoneValidation.textContent = message;
+  elements.zoneValidation.dataset.kind = "error";
+}
+
+function cancelZoneEdit() {
+  draftZone = null;
+  selectedZoneId = null;
+  renderZoneForm();
+  void renderLog();
+}
+
+function deleteSelectedZone() {
+  const zone = project.zones.find((entry) => entry.id === selectedZoneId);
+  if (!zone || !window.confirm(`Delete the ${zone.rockName} layer?`)) return;
+  project.zones = project.zones.filter((entry) => entry.id !== zone.id);
+  selectedZoneId = null;
+  renderAll();
+  queueSave();
+}
+
+function setZoneDrawing(enabled) {
+  drawingZone = enabled;
+  zoneDragStart = null;
+  if (enabled) {
+    setMarkingMode(false);
+    pendingCrop = null;
+    elements.runForm.hidden = true;
+    setActivePanel("zones");
+  }
+  elements.coreTrack.classList.toggle("is-drawing", enabled);
+  elements.drawZoneButton.setAttribute("aria-pressed", String(enabled));
+  elements.drawZoneButton.textContent = enabled ? "Cancel drawing" : "Draw layer interval";
+  elements.logInstructions.textContent = enabled
+    ? "Drag down the core column to define a layer interval. Depths are in metres."
+    : "Select “Draw layer interval”, then drag over the core column. Click a layer to edit it.";
+  if (!enabled) {
+    const selection = elements.coreTrack.querySelector(".zone-selection");
+    selection?.remove();
+  }
+}
+
+function depthAtPointer(event) {
+  const bounds = elements.coreTrack.getBoundingClientRect();
+  return Math.max(0, Math.min(MAX_DEPTH, (event.clientY - bounds.top) / pixelsPerMetre));
+}
+
+function updateZoneSelection(start, end) {
+  let selection = elements.coreTrack.querySelector(".zone-selection");
+  if (!selection) {
+    selection = document.createElement("div");
+    selection.className = "zone-selection";
+    elements.coreTrack.append(selection);
+  }
+  const top = Math.min(start, end) * pixelsPerMetre;
+  const height = Math.abs(end - start) * pixelsPerMetre;
+  selection.style.top = `${top}px`;
+  selection.style.height = `${height}px`;
+}
+
+function finishZoneSelection(start, end) {
+  const topDepth = Math.round(Math.min(start, end) * 100) / 100;
+  const bottomDepth = Math.round(Math.max(start, end) * 100) / 100;
+  if (bottomDepth - topDepth < 0.05) {
+    announce("Drag a longer interval to create a layer at least 0.05 m thick.", "error");
+    return;
+  }
+  draftZone = { id: createId(), topDepth, bottomDepth, rockName: "", note: "" };
+  selectedZoneId = null;
+  setZoneDrawing(false);
+  renderZoneDraft();
+  elements.rockName.focus();
+}
+
+function clearObjectUrls() {
+  for (const url of imageUrls.values()) URL.revokeObjectURL(url);
+  imageUrls.clear();
+  decodedImages.clear();
+}
+
+async function newProject() {
+  const hasContent =
+    project.images.length > 0 || project.runs.length > 0 || project.zones.length > 0;
+  if (hasContent && !window.confirm("Start a new project? Export the current project first if you need to keep it.")) {
+    return;
+  }
+  window.clearTimeout(saveTimer);
+  clearObjectUrls();
+  project = createProject();
+  activeImageId = null;
+  selectedRunId = null;
+  selectedZoneId = null;
+  pendingCrop = null;
+  draftZone = null;
+  setMarkingMode(false);
+  setZoneDrawing(false);
+  setActivePanel("images");
+  renderAll();
+  try {
+    await persistProject();
+    announce("New project created and saved in this browser.", "success");
+  } catch (error) {
+    announce(`Could not save the new project: ${error.message}`, "error");
+  }
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read an image for export."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function exportProject() {
+  try {
+    const images = await Promise.all(
+      project.images.map(async (image) => ({
+        id: image.id,
+        name: image.name,
+        width: image.width,
+        height: image.height,
+        dataUrl: await blobToDataUrl(image.blob),
+      })),
+    );
+    const exportDocument = {
+      schema: "sameera-core-log",
+      version: 1,
+      name: project.name,
+      location: project.location,
+      locationSource: project.locationSource,
+      locationCrs: project.locationCrs,
+      images,
+      runs: project.runs,
+      zones: project.zones,
+    };
+    const file = new Blob([JSON.stringify(exportDocument)], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = window.document.createElement("a");
+    link.href = url;
+    link.download = `${project.name.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "core-log"}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    announce("Project exported with its photos and log data.", "success");
+  } catch (error) {
+    announce(`Could not export the project: ${error.message}`, "error");
+  }
+}
+
+function appendReportText(parent, tagName, text, className = "") {
+  const element = document.createElement(tagName);
+  element.textContent = text;
+  if (className) element.className = className;
+  parent.append(element);
+  return element;
+}
+
+function renderReportLayerDetails(container, zone) {
+  const card = document.createElement("section");
+  card.className = "pdf-layer";
+  appendReportText(card, "h4", zone.rockName || "Unnamed layer");
+  appendReportText(
+    card,
+    "p",
+    `${zone.topDepth.toFixed(2)}–${zone.bottomDepth.toFixed(2)} m`,
+    "pdf-layer-depth",
+  );
+  const fields = [
+    ["Grain size and type", "grainSizeAndType"],
+    ["Colour", "colour"],
+    ["Texture and fabric", "textureFabric"],
+    ["Features, inclusions and minor components", "featuresInclusionsMinorComponents"],
+    ["Moisture content", "moistureContent"],
+    ["Durability", "durability"],
+    ["Rock material strength", "rockMaterialStrength"],
+    ["Degree of weathering", "degreeWeathering"],
+    ["Degree of alteration", "degreeAlteration"],
+    ["Description of defects", "descriptionOfDefects"],
+    ["Stratigraphic unit", "stratigraphicUnit"],
+    ["Geological structure", "geologicalStructure"],
+    ["Additional note", "note"],
+  ];
+  const details = document.createElement("dl");
+  details.className = "pdf-layer-details";
+  for (const [label, field] of fields) {
+    if (!zone[field]) continue;
+    appendReportText(details, "dt", label);
+    appendReportText(details, "dd", zone[field]);
+  }
+  if (details.childElementCount > 0) card.append(details);
+  container.append(card);
+}
+
+async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
+  const pageStart = pageIndex * PDF_PAGE_DEPTH_METRES;
+  const visibleDepth =
+    maxDepth > 0
+      ? Math.min(PDF_PAGE_DEPTH_METRES, maxDepth - pageStart)
+      : PDF_PAGE_DEPTH_METRES;
+  const pageEnd = pageStart + Math.max(visibleDepth, 0);
+  const page = document.createElement("article");
+  page.className = "pdf-page";
+
+  const header = document.createElement("header");
+  header.className = "pdf-page-header";
+  appendReportText(header, "h1", project.name || "Core log report");
+  appendReportText(
+    header,
+    "p",
+    `Vertical core log · Page ${pageIndex + 1} of ${pageCount}`,
+    "pdf-page-subtitle",
+  );
+  const locationText = project.location
+    ? `${project.location}${
+        project.locationSource === "gps"
+          ? ` · ${project.locationCrs} (EPSG:7855) · Indicative GPS position; not survey-grade`
+          : ""
+      }`
+    : "Borehole location not entered";
+  appendReportText(header, "p", locationText, "pdf-page-location");
+  page.append(header);
+
+  const content = document.createElement("div");
+  content.className = "pdf-page-content";
+  const logColumn = document.createElement("section");
+  logColumn.className = "pdf-log-column";
+  appendReportText(logColumn, "h2", "Vertical core log");
+  const visual = document.createElement("div");
+  visual.className = "pdf-log-visual";
+  const visualDepth = visibleDepth > 0 ? visibleDepth : PDF_PAGE_DEPTH_METRES;
+  visual.style.height = `${visualDepth * PDF_PIXELS_PER_METRE}px`;
+
+  const axis = document.createElement("div");
+  axis.className = "pdf-depth-axis";
+  const track = document.createElement("div");
+  track.className = "pdf-core-track";
+  visual.append(axis, track);
+
+  const axisEnd = pageStart + visualDepth;
+  const ticks = new Set([pageStart, axisEnd]);
+  for (let depth = Math.ceil(pageStart); depth <= axisEnd; depth += 1) {
+    ticks.add(depth);
+  }
+  for (const depth of [...ticks].sort((a, b) => a - b)) {
+    const mark = document.createElement("div");
+    mark.className = "pdf-depth-mark";
+    mark.style.top = `${(depth - pageStart) * PDF_PIXELS_PER_METRE}px`;
+    appendReportText(mark, "span", `${depth.toFixed(2)} m`);
+    axis.append(mark);
+  }
+
+  const runs = project.runs.filter(
+    (run) => run.bottomDepth > pageStart && run.topDepth < pageEnd,
+  );
+  for (const run of runs) {
+    const image = photoForId(run.imageId);
+    if (!image) continue;
+    const imageElement = await decodedImage(image);
+    const canvas = createRunCanvas(run, image, imageElement);
+    canvas.style.top = `${(run.topDepth - pageStart) * PDF_PIXELS_PER_METRE}px`;
+    canvas.style.height = `${(run.bottomDepth - run.topDepth) * PDF_PIXELS_PER_METRE}px`;
+    canvas.setAttribute(
+      "aria-label",
+      `${run.label}, ${run.topDepth.toFixed(2)} to ${run.bottomDepth.toFixed(2)} metres`,
+    );
+    track.append(canvas);
+
+    const runWidth =
+      ((run.bottomDepth - run.topDepth) * PDF_PIXELS_PER_METRE * canvas.width) / canvas.height;
+    const label = appendReportText(track, "span", run.label, "pdf-run-label");
+    label.style.top = `${(run.topDepth - pageStart) * PDF_PIXELS_PER_METRE + 2}px`;
+    label.style.left = `calc(50% + ${runWidth / 2 + 3}px)`;
+  }
+  logColumn.append(visual);
+  content.append(logColumn);
+
+  const detailsColumn = document.createElement("section");
+  detailsColumn.className = "pdf-details-column";
+  appendReportText(detailsColumn, "h2", "Layer descriptions");
+  const zones = [...project.zones]
+    .filter((zone) => zone.bottomDepth > pageStart && zone.topDepth < pageEnd)
+    .sort((a, b) => a.topDepth - b.topDepth);
+  if (zones.length === 0) {
+    appendReportText(detailsColumn, "p", "No layer descriptions in this depth interval.");
+  } else {
+    for (const zone of zones) renderReportLayerDetails(detailsColumn, zone);
+  }
+  content.append(detailsColumn);
+  page.append(content);
+  return page;
+}
+
+async function exportPdf() {
+  elements.exportPdfButton.disabled = true;
+  elements.projectStatus.dataset.kind = "info";
+  announce("Preparing the printable core log report…");
+  const previousTitle = document.title;
+  try {
+    const maxDepth = Math.max(
+      0,
+      ...project.runs.map((run) => run.bottomDepth),
+      ...project.zones.map((zone) => zone.bottomDepth),
+    );
+    const pageCount = Math.max(1, Math.ceil(maxDepth / PDF_PAGE_DEPTH_METRES));
+    const pages = [];
+    for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+      pages.push(await createPdfReportPage(pageIndex, pageCount, maxDepth));
+    }
+
+    elements.pdfReport.replaceChildren(...pages);
+    elements.pdfReport.hidden = false;
+    document.title = `${project.name || "Core log"} - Core Log Report`;
+    window.addEventListener(
+      "afterprint",
+      () => {
+        elements.pdfReport.hidden = true;
+        document.title = previousTitle;
+        elements.exportPdfButton.disabled = false;
+        announce("Print dialog closed. Save the report from the browser's print controls.");
+      },
+      { once: true },
+    );
+    announce("Report is ready. Choose Save as PDF in the print dialog.");
+    window.print();
+  } catch (error) {
+    elements.pdfReport.hidden = true;
+    document.title = previousTitle;
+    elements.exportPdfButton.disabled = false;
+    announce(`Could not prepare the PDF report: ${error.message}`, "error");
+  }
+}
+
+function blobFromDataUrl(dataUrl) {
+  const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-z0-9+/=]+)$/i.exec(dataUrl);
+  if (!match) throw new Error("An imported photo has an unsupported or invalid format.");
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return new Blob([bytes], { type: match[1] });
+}
+
+async function importProject(file) {
+  if (file.size > MAX_PROJECT_BYTES) {
+    throw new Error("Project file is larger than 150 MB.");
+  }
+  const document = JSON.parse(await file.text());
+  if (
+    !document ||
+    document.schema !== "sameera-core-log" ||
+    document.version !== 1 ||
+    !Array.isArray(document.images) ||
+    !Array.isArray(document.runs) ||
+    !Array.isArray(document.zones)
+  ) {
+    throw new Error("This is not a supported Core Log Builder project file.");
+  }
+
+  const images = document.images.map((image) => {
+    if (
+      !image ||
+      typeof image.id !== "string" ||
+      typeof image.name !== "string" ||
+      !Number.isInteger(image.width) ||
+      !Number.isInteger(image.height) ||
+      image.width < 1 ||
+      image.height < 1 ||
+      image.width > 16000 ||
+      image.height > 16000 ||
+      typeof image.dataUrl !== "string"
+    ) {
+      throw new Error("An imported photo record is invalid.");
+    }
+    return {
+      id: image.id,
+      name: image.name,
+      width: image.width,
+      height: image.height,
+      blob: blobFromDataUrl(image.dataUrl),
+    };
+  });
+  const candidate = normalizeProject({
+    version: 1,
+    name: typeof document.name === "string" ? document.name.slice(0, 100) : "Imported borehole",
+    location: typeof document.location === "string" ? document.location.slice(0, 200) : "",
+    locationSource: document.locationSource,
+    locationCrs: document.locationCrs,
+    images,
+    runs: document.runs,
+    zones: document.zones.map(normalizeZone),
+  });
+  if (!isStoredProject(candidate)) {
+    throw new Error("Project data is incomplete or contains invalid depth intervals.");
+  }
+  if (overlapping(candidate.runs) || overlapping(candidate.zones)) {
+    throw new Error("The project contains overlapping runs or layers. Resolve them before importing.");
+  }
+  return candidate;
+}
+
+function overlapping(intervals) {
+  const sorted = [...intervals].sort((a, b) => a.topDepth - b.topDepth);
+  return sorted.some((entry, index) => {
+    const next = sorted[index + 1];
+    return next && next.topDepth < entry.bottomDepth - 0.0001;
+  });
+}
+
+async function handleProjectImport(file) {
+  if (!file) return;
+  if (!window.confirm("Importing replaces the project currently saved in this browser. Continue?")) {
+    return;
+  }
+  window.clearTimeout(saveTimer);
+  try {
+    const imported = await importProject(file);
+    clearObjectUrls();
+    project = imported;
+    activeImageId = project.images[0]?.id || null;
+    selectedRunId = null;
+    selectedZoneId = null;
+    pendingCrop = null;
+    draftZone = null;
+    setActivePanel("images");
+    renderAll();
+    await persistProject();
+    announce("Project imported and saved in this browser.", "success");
+  } catch (error) {
+    announce(`Could not import the project: ${error.message}`, "error");
+  }
+}
+
+async function addPhoto(file) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    throw new Error(`"${file.name}" is not a JPEG, PNG, or WebP image.`);
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    throw new Error(`"${file.name}" is larger than 25 MB.`);
+  }
+
+  const url = URL.createObjectURL(file);
+  const imageElement = new Image();
+  imageElement.src = url;
+  try {
+    await imageElement.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error(`Could not read "${file.name}". Choose a valid image file.`);
+  }
+  if (imageElement.naturalWidth > 16000 || imageElement.naturalHeight > 16000) {
+    URL.revokeObjectURL(url);
+    throw new Error(`"${file.name}" exceeds the 16,000 px image dimension limit.`);
+  }
+
+  const image = {
+    id: createId(),
+    name: file.name,
+    blob: file,
+    width: imageElement.naturalWidth,
+    height: imageElement.naturalHeight,
+  };
+  project.images.push(image);
+  activeImageId = image.id;
+  imageUrls.set(image.id, url);
+  decodedImages.set(image.id, imageElement);
+  return image;
+}
+
+async function handlePhotoUpload(files) {
+  let added = 0;
+  const failures = [];
+  for (const file of files) {
+    try {
+      await addPhoto(file);
+      added += 1;
+    } catch (error) {
+      failures.push(error.message);
+    }
+  }
+  renderAll();
+  if (added > 0) {
+    queueSave();
+    const message = `${added} photo${added === 1 ? "" : "s"} added. Mark a core row to assign its depth interval.`;
+    announce(failures.length > 0 ? `${message} ${failures.join(" ")}` : message, failures.length > 0 ? "error" : "success");
+  } else if (failures.length > 0) {
+    announce(failures.join(" "), "error");
+  }
+}
+
+function useCurrentGpsLocation() {
+  if (!navigator.geolocation) {
+    announce("Location access is unavailable in this browser. Enter the location manually.", "error");
+    return;
+  }
+
+  elements.useGpsButton.disabled = true;
+  announce("Waiting for GPS location permission…");
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      try {
+        const { easting, northing } = projectGpsToMgaZone55(coords.latitude, coords.longitude);
+        const format = new Intl.NumberFormat("en-AU", {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        });
+        project.location = `E ${format.format(easting)} m, N ${format.format(northing)} m`;
+        project.locationSource = "gps";
+        project.locationCrs = GDA2020_MGA_ZONE_55;
+        elements.projectLocation.value = project.location;
+        elements.useGpsButton.disabled = false;
+        queueSave();
+        announce(`${GDA2020_MGA_ZONE_55} coordinates added. Saving locally…`);
+      } catch (error) {
+        elements.useGpsButton.disabled = false;
+        announce(error.message, "error");
+      }
+    },
+    (error) => {
+      elements.useGpsButton.disabled = false;
+      const messages = {
+        1: "Location permission was denied. Allow access in your browser or enter the location manually.",
+        2: "Your location is unavailable. Try again or enter it manually.",
+        3: "The location request timed out. Try again or enter it manually.",
+      };
+      announce(messages[error.code] || "Could not read your location. Enter it manually.", "error");
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
+  );
+}
+
+function projectGpsToMgaZone55(latitude, longitude) {
+  if (
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    latitude < -80 ||
+    latitude >= 0 ||
+    longitude < 144 ||
+    longitude >= 150
+  ) {
+    throw new Error(
+      "GPS capture is supported only in the Southern Hemisphere part of MGA Zone 55 (144°E–150°E).",
+    );
+  }
+
+  // Browser GPS has no coordinate epoch; this GRS80 projection is indicative, not a survey datum transformation.
+  const semiMajorAxis = 6378137;
+  const flattening = 1 / 298.257222101;
+  const scaleFactor = 0.9996;
+  const eccentricitySquared = flattening * (2 - flattening);
+  const secondEccentricitySquared = eccentricitySquared / (1 - eccentricitySquared);
+  const radians = Math.PI / 180;
+  const latitudeRadians = latitude * radians;
+  const longitudeRadians = longitude * radians;
+  const centralMeridian = 147 * radians;
+  const sinLatitude = Math.sin(latitudeRadians);
+  const cosLatitude = Math.cos(latitudeRadians);
+  const tanLatitude = Math.tan(latitudeRadians);
+  const n = semiMajorAxis / Math.sqrt(1 - eccentricitySquared * sinLatitude ** 2);
+  const t = tanLatitude ** 2;
+  const c = secondEccentricitySquared * cosLatitude ** 2;
+  const a = cosLatitude * (longitudeRadians - centralMeridian);
+  const e4 = eccentricitySquared ** 2;
+  const e6 = eccentricitySquared ** 3;
+  const meridionalArc =
+    semiMajorAxis *
+    ((1 - eccentricitySquared / 4 - (3 * e4) / 64 - (5 * e6) / 256) * latitudeRadians -
+      ((3 * eccentricitySquared) / 8 + (3 * e4) / 32 + (45 * e6) / 1024) *
+        Math.sin(2 * latitudeRadians) +
+      ((15 * e4) / 256 + (45 * e6) / 1024) * Math.sin(4 * latitudeRadians) -
+      ((35 * e6) / 3072) * Math.sin(6 * latitudeRadians));
+  const easting =
+    500000 +
+    scaleFactor *
+      n *
+      (a +
+        ((1 - t + c) * a ** 3) / 6 +
+        ((5 - 18 * t + t ** 2 + 72 * c - 58 * secondEccentricitySquared) * a ** 5) / 120);
+  const northing =
+    10000000 +
+    scaleFactor *
+      (meridionalArc +
+        n *
+          tanLatitude *
+          (a ** 2 / 2 +
+            ((5 - t + 9 * c + 4 * c ** 2) * a ** 4) / 24 +
+            ((61 - 58 * t + t ** 2 + 600 * c - 330 * secondEccentricitySquared) * a ** 6) / 720));
+  return { easting, northing };
+}
+
+elements.projectName.addEventListener("input", () => {
+  project.name = elements.projectName.value.slice(0, 100);
+  queueSave();
+});
+elements.projectLocation.addEventListener("input", () => {
+  project.location = elements.projectLocation.value.slice(0, 200);
+  project.locationSource = project.location ? "manual" : "";
+  project.locationCrs = "";
+  queueSave();
+});
+elements.useGpsButton.addEventListener("click", useCurrentGpsLocation);
+elements.exportPdfButton.addEventListener("click", () => {
+  void exportPdf();
+});
+
+elements.newProjectButton.addEventListener("click", () => {
+  void newProject();
+});
+elements.exportProjectButton.addEventListener("click", () => {
+  void exportProject();
+});
+elements.importProjectInput.addEventListener("change", (event) => {
+  const [file] = event.currentTarget.files;
+  void handleProjectImport(file);
+  event.currentTarget.value = "";
+});
+elements.photoInput.addEventListener("change", (event) => {
+  void handlePhotoUpload(Array.from(event.currentTarget.files));
+  event.currentTarget.value = "";
+});
+elements.removePhotoButton.addEventListener("click", () => {
+  if (activeImageId) void removePhoto(activeImageId);
+});
+elements.markRunButton.addEventListener("click", () => {
+  if (!activeImageId) return;
+  pendingCrop = null;
+  selectedRunId = null;
+  elements.runForm.hidden = true;
+  setMarkingMode(!markingRun);
+});
+elements.cancelRunButton.addEventListener("click", cancelRunEdit);
+elements.runForm.addEventListener("submit", saveRun);
+elements.drawZoneButton.addEventListener("click", () => {
+  setZoneDrawing(!drawingZone);
+});
+elements.zoomOutButton.addEventListener("click", () => {
+  setLogZoom(zoomFactor - LOG_ZOOM_STEP);
+});
+elements.zoomInButton.addEventListener("click", () => {
+  setLogZoom(zoomFactor + LOG_ZOOM_STEP);
+});
+elements.resetZoomButton.addEventListener("click", () => {
+  setLogZoom(1);
+});
+elements.imagesTab.addEventListener("click", () => setActivePanel("images"));
+elements.zonesTab.addEventListener("click", () => setActivePanel("zones"));
+elements.zoneForm.addEventListener("submit", saveZone);
+elements.cancelZoneButton.addEventListener("click", cancelZoneEdit);
+elements.deleteZoneButton.addEventListener("click", deleteSelectedZone);
+
+elements.photoOverlay.addEventListener("pointerdown", (event) => {
+  if (!markingRun || event.button !== 0) return;
+  const point = photoPoint(event);
+  if (!point) return;
+  event.preventDefault();
+  photoDragStart = point;
+  elements.photoOverlay.setPointerCapture(event.pointerId);
+});
+
+elements.photoOverlay.addEventListener("pointermove", (event) => {
+  if (!markingRun || !photoDragStart) return;
+  const end = photoPoint(event);
+  const image = photoForId(activeImageId);
+  if (!end || !image) return;
+  pendingCrop = {
+    x: Math.min(photoDragStart.x, end.x) / image.width,
+    y: Math.min(photoDragStart.y, end.y) / image.height,
+    width: Math.abs(end.x - photoDragStart.x) / image.width,
+    height: Math.abs(end.y - photoDragStart.y) / image.height,
+  };
+  renderPhotoOverlay();
+});
+
+elements.photoOverlay.addEventListener("pointerup", (event) => {
+  if (!markingRun || !photoDragStart) return;
+  const start = photoDragStart;
+  photoDragStart = null;
+  const end = photoPoint(event);
+  if (end) setPendingCrop(start, end);
+});
+
+elements.photoOverlay.addEventListener("pointercancel", () => {
+  photoDragStart = null;
+  pendingCrop = null;
+  renderPhotoOverlay();
+});
+
+elements.coreTrack.addEventListener("pointerdown", (event) => {
+  if (!drawingZone || event.button !== 0) return;
+  event.preventDefault();
+  zoneDragStart = depthAtPointer(event);
+  elements.coreTrack.setPointerCapture(event.pointerId);
+});
+
+elements.coreTrack.addEventListener("pointermove", (event) => {
+  if (!drawingZone || zoneDragStart === null) return;
+  updateZoneSelection(zoneDragStart, depthAtPointer(event));
+});
+
+elements.coreTrack.addEventListener("pointerup", (event) => {
+  if (!drawingZone || zoneDragStart === null) return;
+  const start = zoneDragStart;
+  const end = depthAtPointer(event);
+  zoneDragStart = null;
+  finishZoneSelection(start, end);
+});
+
+elements.coreTrack.addEventListener("pointercancel", () => {
+  zoneDragStart = null;
+  elements.coreTrack.querySelector(".zone-selection")?.remove();
+});
+
+loadProject();
