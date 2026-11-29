@@ -40,7 +40,7 @@
         <p class="eyebrow">Geotechnical engineering</p>
         <h1>Core Log Builder</h1>
         <p class="intro">
-          Turn core-box photos into a depth-scaled vertical log. Mark tray runs, set their depth
+          Turn core-box photos into a depth-scaled vertical log. Mark tray rows, set their depth
           intervals, then select and describe geological zones.
         </p>
       </header>
@@ -86,7 +86,7 @@
       <p class="privacy-note">
         Photos, logs, and location stay in this browser. Export a project file to back it up or move
         it to another device. Export PDF opens the print dialog; choose “Save as PDF” for a report
-        with the vertical log and entered layer details.
+        with the vertical log, TCR/RQD results, and entered layer details.
       </p>
 
       <div class="workspace">
@@ -115,7 +115,7 @@
             </div>
           </div>
           <p id="logInstructions" class="helper-text">
-            Add core runs to build the depth view. Depth increases downwards.
+            Add core rows to build the depth view. Depth increases downwards.
           </p>
           <div id="logScroll" class="log-scroll" aria-label="Scrollable depth-scaled core log">
             <div id="logDiagram" class="log-diagram">
@@ -126,7 +126,7 @@
                 role="group"
                 aria-label="Core column; use Draw layer interval, then drag to define a depth zone"
               ></div>
-              <p id="logEmpty" class="log-empty">Upload a core-box photo and mark a run to begin.</p>
+              <p id="logEmpty" class="log-empty">Upload a core-box photo and mark a row to begin.</p>
             </div>
           </div>
           <p class="engineering-note">
@@ -137,7 +137,7 @@
           </p>
         </section>
 
-        <section class="panel editor-panel" aria-label="Photo, run, and layer details">
+        <section class="panel editor-panel" aria-label="Photo rows, core recovery parameters, and layer details">
           <div class="panel-tabs" role="tablist" aria-label="Log editor">
             <button
               id="imagesTab"
@@ -146,7 +146,7 @@
               role="tab"
               aria-selected="true"
               aria-controls="imagesPanel"
-            >Images &amp; runs</button>
+            >Images &amp; rows</button>
             <button
               id="zonesTab"
               class="panel-tab"
@@ -155,6 +155,14 @@
               aria-selected="false"
               aria-controls="zonesPanel"
             >Layer details</button>
+            <button
+              id="parametersTab"
+              class="panel-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="parametersPanel"
+            >Parameters</button>
           </div>
 
           <section id="imagesPanel" class="tab-panel" role="tabpanel" aria-labelledby="imagesTab">
@@ -184,8 +192,8 @@
               </div>
               <div id="photoStage" class="photo-stage">
                 <div class="photo-canvas">
-                  <img id="photoPreview" alt="Selected core-box photo for run marking" />
-                  <svg id="photoOverlay" class="photo-overlay" aria-label="Drag to mark a core run"></svg>
+                  <img id="photoPreview" alt="Selected core-box photo for row marking" />
+                  <svg id="photoOverlay" class="photo-overlay" aria-label="Drag to mark a core row"></svg>
                 </div>
               </div>
               <div class="marking-controls">
@@ -198,9 +206,9 @@
               </div>
 
               <form id="runForm" class="edit-form" hidden>
-                <h3 id="runFormHeading">Run depth interval</h3>
+                <h3 id="runFormHeading">Row depth interval</h3>
                 <label>
-                  Run label
+                  Row label
                   <input id="runLabel" type="text" maxlength="60" required />
                 </label>
                 <div class="form-pair">
@@ -225,15 +233,15 @@
                   choose the direction that follows the core sequence.
                 </p>
                 <div class="form-actions">
-                  <button id="saveRunButton" class="button" type="submit">Add run</button>
+                  <button id="saveRunButton" class="button" type="submit">Add row</button>
                   <button id="cancelRunButton" class="button secondary" type="button">Cancel</button>
                 </div>
               </form>
 
               <div class="run-list-section">
-                <h3>Marked runs</h3>
+                <h3>Marked rows</h3>
                 <div id="runList" class="run-list"></div>
-                <p id="runEmpty" class="empty-message">No runs marked in this project.</p>
+                <p id="runEmpty" class="empty-message">No rows marked in this project.</p>
               </div>
             </div>
           </section>
@@ -404,6 +412,65 @@
               <h3>Logged layers</h3>
               <div id="zoneList" class="zone-list"></div>
               <p id="zoneListEmpty" class="empty-message">No layers added yet.</p>
+            </div>
+          </section>
+
+          <section
+            id="parametersPanel"
+            class="tab-panel"
+            role="tabpanel"
+            aria-labelledby="parametersTab"
+            hidden
+          >
+            <h2>Core recovery parameters</h2>
+            <p class="helper-text">
+              Enter one record for each drilled core run. Run length is calculated from the from/to
+              depths. TCR = recovered core length ÷ run length × 100. RQD = qualifying core length
+              ÷ run length × 100. Enter lengths in metres; qualifying length is the total measured
+              length of sound core pieces at least 0.10 m long. Apply the project reporting
+              standard when deciding which pieces qualify.
+            </p>
+            <div id="coreRunSummary" class="core-run-summary" aria-live="polite"></div>
+            <button id="newCoreRunButton" class="button" type="button">Add core run</button>
+            <form id="coreRunForm" class="edit-form" hidden>
+              <h3 id="coreRunFormHeading">Core run details</h3>
+              <div class="form-pair">
+                <label>
+                  Core run from depth (m)
+                  <input id="coreRunFromDepth" type="number" min="0" max="500" step="0.01" required />
+                </label>
+                <label>
+                  Core run to depth (m)
+                  <input id="coreRunToDepth" type="number" min="0" max="500" step="0.01" required />
+                </label>
+              </div>
+              <div class="form-pair">
+                <label>
+                  Recovered core length (m)
+                  <input id="recoveredCoreLength" type="number" min="0" max="500" step="0.01" required />
+                </label>
+                <label>
+                  Qualifying core length (m)
+                  <input id="qualifyingCoreLength" type="number" min="0" max="500" step="0.01" required />
+                </label>
+              </div>
+              <p class="fine-print">
+                Recovered length cannot exceed the drilled interval. Qualifying length cannot exceed
+                recovered length. Check field measurements and the applicable reporting standard.
+              </p>
+              <p id="coreRunValidation" class="form-message" role="status" aria-live="polite"></p>
+              <div class="form-actions">
+                <button id="saveCoreRunButton" class="button" type="submit">Add core run</button>
+                <button id="cancelCoreRunButton" class="button secondary" type="button">Cancel</button>
+                <button id="deleteCoreRunButton" class="button danger-button" type="button" hidden>
+                  Delete core run
+                </button>
+              </div>
+            </form>
+            <div class="core-run-list-section">
+              <h3>Core run results</h3>
+              <div id="coreRunList" class="core-run-list"></div>
+              <p id="coreRunEmpty" class="empty-message">No core run parameters entered yet.</p>
             </div>
           </section>
         </section>

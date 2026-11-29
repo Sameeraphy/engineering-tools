@@ -537,6 +537,7 @@ h3 {
 
 .panel-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin: -4px 0 20px;
   padding-bottom: 10px;
@@ -544,6 +545,8 @@ h3 {
 }
 
 .panel-tab {
+  min-width: 0;
+  flex: 1 1 0;
   padding: 8px 11px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -551,6 +554,7 @@ h3 {
   color: var(--muted);
   font-size: 0.88rem;
   font-weight: 650;
+  text-align: center;
 }
 
 .panel-tab.is-active {
@@ -569,6 +573,7 @@ h3 {
 
 .photo-list,
 .run-list,
+.core-run-list,
 .zone-list {
   display: grid;
   gap: 8px;
@@ -576,6 +581,7 @@ h3 {
 
 .photo-card,
 .run-card,
+.core-run-card,
 .zone-card {
   display: flex;
   align-items: center;
@@ -594,6 +600,7 @@ h3 {
 
 .photo-select,
 .run-select,
+.core-run-select,
 .zone-select {
   min-width: 0;
   flex: 1;
@@ -607,6 +614,7 @@ h3 {
 
 .photo-select strong,
 .run-select strong,
+.core-run-select strong,
 .zone-select strong {
   display: block;
   overflow: hidden;
@@ -617,6 +625,7 @@ h3 {
 
 .photo-select span,
 .run-select span,
+.core-run-select span,
 .zone-select span {
   display: block;
   margin-top: 3px;
@@ -777,11 +786,42 @@ h3 {
 }
 
 .run-list-section,
+.core-run-list-section,
 .zone-list-section {
   margin-top: 20px;
 }
 
-.run-card.is-editing,
+.core-run-summary {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--page-bg);
+}
+
+.core-run-summary h3 {
+  margin-bottom: 8px;
+}
+
+.core-run-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 14px;
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.core-run-metrics dt {
+  color: var(--muted);
+}
+
+.core-run-metrics dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+}
+
+.core-run-card.is-editing,
 .zone-card.is-selected {
   border-color: var(--accent);
 }
@@ -956,6 +996,45 @@ h3 {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.pdf-recovery-section {
+  margin-bottom: 5mm;
+  break-inside: avoid;
+}
+
+.pdf-recovery-section h2 {
+  margin: 0 0 2mm;
+  font-size: 11pt;
+}
+
+.pdf-recovery-summary {
+  margin: 0 0 2mm;
+  font-size: 7.5pt;
+  line-height: 1.35;
+}
+
+.pdf-recovery-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 6.5pt;
+}
+
+.pdf-recovery-table th,
+.pdf-recovery-table td {
+  padding: 1mm;
+  border: 0.2mm solid #b5b5bf;
+  text-align: right;
+  vertical-align: top;
+}
+
+.pdf-recovery-table th:first-child,
+.pdf-recovery-table td:first-child {
+  text-align: left;
+}
+
+.pdf-recovery-table thead {
+  background: #efedff;
 }
 
 @media (max-width: 1050px) {

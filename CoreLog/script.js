@@ -94,8 +94,24 @@ const elements = {
   logEmpty: get("logEmpty"),
   imagesTab: get("imagesTab"),
   zonesTab: get("zonesTab"),
+  parametersTab: get("parametersTab"),
   imagesPanel: get("imagesPanel"),
   zonesPanel: get("zonesPanel"),
+  parametersPanel: get("parametersPanel"),
+  coreRunSummary: get("coreRunSummary"),
+  newCoreRunButton: get("newCoreRunButton"),
+  coreRunForm: get("coreRunForm"),
+  coreRunFormHeading: get("coreRunFormHeading"),
+  coreRunFromDepth: get("coreRunFromDepth"),
+  coreRunToDepth: get("coreRunToDepth"),
+  recoveredCoreLength: get("recoveredCoreLength"),
+  qualifyingCoreLength: get("qualifyingCoreLength"),
+  coreRunValidation: get("coreRunValidation"),
+  saveCoreRunButton: get("saveCoreRunButton"),
+  cancelCoreRunButton: get("cancelCoreRunButton"),
+  deleteCoreRunButton: get("deleteCoreRunButton"),
+  coreRunList: get("coreRunList"),
+  coreRunEmpty: get("coreRunEmpty"),
   zoneFormContainer: get("zoneFormContainer"),
   zoneForm: get("zoneForm"),
   zoneFormHeading: get("zoneFormHeading"),
@@ -129,6 +145,7 @@ let database = null;
 let project = createProject();
 let activeImageId = null;
 let selectedRunId = null;
+let selectedCoreRunId = null;
 let selectedZoneId = null;
 let pendingCrop = null;
 let draftZone = null;
@@ -152,6 +169,7 @@ function createProject(name = "New borehole") {
     locationCrs: "",
     images: [],
     runs: [],
+    coreRuns: [],
     zones: [],
   };
 }
@@ -211,6 +229,29 @@ function transactionComplete(transaction) {
   });
 }
 
+function isValidCoreRun(coreRun) {
+  if (
+    !coreRun ||
+    typeof coreRun.id !== "string" ||
+    !Number.isFinite(coreRun.fromDepth) ||
+    !Number.isFinite(coreRun.toDepth) ||
+    !Number.isFinite(coreRun.recoveredLength) ||
+    !Number.isFinite(coreRun.qualifyingLength)
+  ) {
+    return false;
+  }
+  const runLength = coreRun.toDepth - coreRun.fromDepth;
+  return (
+    coreRun.fromDepth >= 0 &&
+    runLength >= 0.05 &&
+    coreRun.toDepth <= MAX_DEPTH &&
+    coreRun.recoveredLength >= 0 &&
+    coreRun.recoveredLength <= runLength + 0.0001 &&
+    coreRun.qualifyingLength >= 0 &&
+    coreRun.qualifyingLength <= coreRun.recoveredLength + 0.0001
+  );
+}
+
 function isStoredProject(value) {
   if (
     !value ||
@@ -225,6 +266,7 @@ function isStoredProject(value) {
     (value.locationSource === "gps" && value.locationCrs !== GDA2020_MGA_ZONE_55) ||
     !Array.isArray(value.images) ||
     !Array.isArray(value.runs) ||
+    (typeof value.coreRuns !== "undefined" && !Array.isArray(value.coreRuns)) ||
     !Array.isArray(value.zones)
   ) {
     return false;
@@ -252,6 +294,7 @@ function isStoredProject(value) {
     item.bottomDepth <= MAX_DEPTH;
 
   return (
+    (!Array.isArray(value.coreRuns) || value.coreRuns.every(isValidCoreRun)) &&
     value.runs.every(
       (run) =>
         run &&
@@ -296,6 +339,13 @@ function normalizeZone(zone) {
   return zone && typeof zone === "object" ? { ...EMPTY_ZONE_DETAILS, ...zone } : zone;
 }
 
+function normalizePhotoRow(run) {
+  if (run && typeof run.label === "string" && /^Run \d+$/i.test(run.label)) {
+    return { ...run, label: run.label.replace(/^Run/i, "Row") };
+  }
+  return run;
+}
+
 function normalizeProject(value) {
   const location = typeof value.location === "string" ? value.location.slice(0, 200) : "";
   const locationSource =
@@ -309,6 +359,8 @@ function normalizeProject(value) {
     location,
     locationSource,
     locationCrs: locationSource === "gps" ? GDA2020_MGA_ZONE_55 : "",
+    runs: value.runs.map(normalizePhotoRow),
+    coreRuns: Array.isArray(value.coreRuns) ? value.coreRuns : [],
     zones: value.zones.map(normalizeZone),
   };
 }
@@ -386,6 +438,7 @@ function renderAll() {
   renderPhotoList();
   renderPhotoEditor();
   renderRunList();
+  renderCoreRunPanel();
   renderZoneList();
   renderZoneForm();
   void renderLog();
@@ -406,8 +459,8 @@ function renderPhotoList() {
     const name = document.createElement("strong");
     name.textContent = image.name;
     const details = document.createElement("span");
-    const runCount = project.runs.filter((run) => run.imageId === image.id).length;
-    details.textContent = `${image.width} × ${image.height} px · ${runCount} marked ${runCount === 1 ? "run" : "runs"}`;
+    const rowCount = project.runs.filter((run) => run.imageId === image.id).length;
+    details.textContent = `${image.width} × ${image.height} px · ${rowCount} marked ${rowCount === 1 ? "row" : "rows"}`;
     select.append(name, details);
     select.addEventListener("click", () => {
       activeImageId = image.id;
@@ -422,7 +475,7 @@ function renderPhotoList() {
     remove.className = "remove-photo";
     remove.type = "button";
     remove.textContent = "Remove";
-    remove.setAttribute("aria-label", `Remove ${image.name} and its marked runs`);
+    remove.setAttribute("aria-label", `Remove ${image.name} and its marked rows`);
     remove.addEventListener("click", () => {
       void removePhoto(image.id);
     });
@@ -460,8 +513,8 @@ function renderPhotoOverlay() {
     : "Mark the core only; exclude row labels and tray dividers.";
 
   if (!image) return;
-  const runs = project.runs.filter((run) => run.imageId === image.id);
-  for (const [index, run] of runs.entries()) {
+  const rows = project.runs.filter((run) => run.imageId === image.id);
+  for (const [index, run] of rows.entries()) {
     const rectangle = document.createElementNS("http://www.w3.org/2000/svg", "rect");
     rectangle.setAttribute("x", String(run.crop.x * image.width));
     rectangle.setAttribute("y", String(run.crop.y * image.height));
@@ -497,12 +550,12 @@ function renderPhotoOverlay() {
 
 function renderRunList() {
   elements.runList.replaceChildren();
-  const runs = project.runs
+  const rows = project.runs
     .filter((run) => run.imageId === activeImageId)
     .sort((a, b) => a.topDepth - b.topDepth);
-  elements.runEmpty.hidden = runs.length > 0;
+  elements.runEmpty.hidden = rows.length > 0;
 
-  for (const run of runs) {
+  for (const run of rows) {
     const card = document.createElement("div");
     card.className = `run-card${run.id === selectedRunId ? " is-editing" : ""}`;
 
@@ -533,6 +586,107 @@ function renderRunList() {
     card.append(select, remove);
     elements.runList.append(card);
   }
+}
+
+function coreRunResults(coreRun) {
+  const runLength = coreRun.toDepth - coreRun.fromDepth;
+  return {
+    runLength,
+    tcr: (coreRun.recoveredLength / runLength) * 100,
+    rqd: (coreRun.qualifyingLength / runLength) * 100,
+  };
+}
+
+function overallCoreRunResults(coreRuns = project.coreRuns) {
+  const totals = coreRuns.reduce(
+    (result, coreRun) => {
+      result.runLength += coreRun.toDepth - coreRun.fromDepth;
+      result.recoveredLength += coreRun.recoveredLength;
+      result.qualifyingLength += coreRun.qualifyingLength;
+      return result;
+    },
+    { runLength: 0, recoveredLength: 0, qualifyingLength: 0 },
+  );
+  return {
+    ...totals,
+    tcr: totals.runLength > 0 ? (totals.recoveredLength / totals.runLength) * 100 : 0,
+    rqd: totals.runLength > 0 ? (totals.qualifyingLength / totals.runLength) * 100 : 0,
+  };
+}
+
+function renderCoreRunSummary() {
+  elements.coreRunSummary.replaceChildren();
+  const heading = document.createElement("h3");
+  heading.textContent = "Overall results";
+  elements.coreRunSummary.append(heading);
+
+  if (project.coreRuns.length === 0) {
+    const message = document.createElement("p");
+    message.className = "helper-text";
+    message.textContent = "Add core runs to calculate overall TCR and RQD.";
+    elements.coreRunSummary.append(message);
+    return;
+  }
+
+  const totals = overallCoreRunResults();
+  const summary = document.createElement("dl");
+  summary.className = "core-run-metrics";
+  for (const [label, value] of [
+    ["Total drilled run length", `${totals.runLength.toFixed(2)} m`],
+    ["Total recovered core length", `${totals.recoveredLength.toFixed(2)} m`],
+    ["Total qualifying core length", `${totals.qualifyingLength.toFixed(2)} m`],
+    ["Overall TCR", `${totals.tcr.toFixed(1)}%`],
+    ["Overall RQD", `${totals.rqd.toFixed(1)}%`],
+  ]) {
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const detail = document.createElement("dd");
+    detail.textContent = value;
+    summary.append(term, detail);
+  }
+  elements.coreRunSummary.append(summary);
+}
+
+function renderCoreRunList() {
+  elements.coreRunList.replaceChildren();
+  const coreRuns = [...project.coreRuns].sort((a, b) => a.fromDepth - b.fromDepth);
+  elements.coreRunEmpty.hidden = coreRuns.length > 0;
+
+  for (const [index, coreRun] of coreRuns.entries()) {
+    const results = coreRunResults(coreRun);
+    const card = document.createElement("div");
+    card.className = `core-run-card${coreRun.id === selectedCoreRunId ? " is-editing" : ""}`;
+
+    const select = document.createElement("button");
+    select.className = "core-run-select";
+    select.type = "button";
+    const name = document.createElement("strong");
+    name.textContent = `Core run ${index + 1}`;
+    const details = document.createElement("span");
+    details.textContent =
+      `${coreRun.fromDepth.toFixed(2)}–${coreRun.toDepth.toFixed(2)} m · ` +
+      `Run length ${results.runLength.toFixed(2)} m · ` +
+      `Recovered ${coreRun.recoveredLength.toFixed(2)} m · ` +
+      `Qualifying ${coreRun.qualifyingLength.toFixed(2)} m · ` +
+      `TCR ${results.tcr.toFixed(1)}% · RQD ${results.rqd.toFixed(1)}%`;
+    select.append(name, details);
+    select.addEventListener("click", () => openCoreRunForm(coreRun));
+
+    const remove = document.createElement("button");
+    remove.className = "remove-photo";
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove core run ${index + 1}`);
+    remove.addEventListener("click", () => removeCoreRun(coreRun.id, index + 1));
+
+    card.append(select, remove);
+    elements.coreRunList.append(card);
+  }
+}
+
+function renderCoreRunPanel() {
+  renderCoreRunSummary();
+  renderCoreRunList();
 }
 
 function renderZoneList() {
@@ -566,12 +720,17 @@ function renderZoneList() {
 
 function setActivePanel(panelName) {
   const showImages = panelName === "images";
+  const showZones = panelName === "zones";
+  const showParameters = panelName === "parameters";
   elements.imagesTab.classList.toggle("is-active", showImages);
-  elements.zonesTab.classList.toggle("is-active", !showImages);
+  elements.zonesTab.classList.toggle("is-active", showZones);
+  elements.parametersTab.classList.toggle("is-active", showParameters);
   elements.imagesTab.setAttribute("aria-selected", String(showImages));
-  elements.zonesTab.setAttribute("aria-selected", String(!showImages));
+  elements.zonesTab.setAttribute("aria-selected", String(showZones));
+  elements.parametersTab.setAttribute("aria-selected", String(showParameters));
   elements.imagesPanel.hidden = !showImages;
-  elements.zonesPanel.hidden = showImages;
+  elements.zonesPanel.hidden = !showZones;
+  elements.parametersPanel.hidden = !showParameters;
 }
 
 function renderZoneForm() {
@@ -749,7 +908,7 @@ function renderLog() {
         ? "Drag down the core column to define a layer interval. Depths are in metres."
         : project.runs.length > 0
           ? "Select “Draw layer interval”, then drag over the core column. Click a layer to edit it."
-          : "Add core runs to build the depth view. Depth increases downwards.";
+          : "Add core rows to build the depth view. Depth increases downwards.";
       elements.coreTrack.classList.toggle("is-drawing", drawingZone);
       elements.drawZoneButton.setAttribute("aria-pressed", String(drawingZone));
       elements.drawZoneButton.textContent = drawingZone ? "Cancel drawing" : "Draw layer interval";
@@ -840,14 +999,14 @@ function openRunForm(run = null) {
     pendingCrop = run.crop;
   } else {
     const top = defaultRunTop();
-    elements.runLabel.value = `Run ${project.runs.length + 1}`;
+    elements.runLabel.value = `Row ${project.runs.length + 1}`;
     elements.runTopDepth.value = top.toFixed(2);
     elements.runBottomDepth.value = (top + 1).toFixed(2);
     elements.runDirection.value = "ltr";
   }
 
-  elements.runFormHeading.textContent = run ? "Edit run depth interval" : "Run depth interval";
-  elements.saveRunButton.textContent = run ? "Save run" : "Add run";
+  elements.runFormHeading.textContent = run ? "Edit row depth interval" : "Row depth interval";
+  elements.saveRunButton.textContent = run ? "Save row" : "Add row";
   elements.runForm.hidden = false;
   if (run) {
     elements.runLabel.value = run.label;
@@ -898,7 +1057,7 @@ function saveRun(event) {
   const existing = project.runs.find((run) => run.id === selectedRunId);
 
   if (!image || !pendingCrop) {
-    announce("Mark a core row in the selected photo before adding the run.", "error");
+    announce("Mark a core row in the selected photo before adding the row.", "error");
     return;
   }
   if (!validInterval(topDepth, bottomDepth)) {
@@ -916,11 +1075,11 @@ function saveRun(event) {
     crop: pendingCrop,
   };
   if (!candidate.label) {
-    announce("Enter a label for this core run.", "error");
+    announce("Enter a label for this core row.", "error");
     return;
   }
   if (overlaps(candidate, project.runs, candidate.id)) {
-    announce("This depth interval overlaps another marked run. Adjust the depth contacts first.", "error");
+    announce("This depth interval overlaps another marked row. Adjust the depth contacts first.", "error");
     return;
   }
 
@@ -932,6 +1091,111 @@ function saveRun(event) {
   project.runs.sort((a, b) => a.topDepth - b.topDepth);
   cancelRunEdit();
   renderAll();
+  queueSave();
+}
+
+function openCoreRunForm(coreRun = null) {
+  selectedCoreRunId = coreRun?.id || null;
+  elements.coreRunForm.reset();
+  elements.coreRunValidation.textContent = "";
+  delete elements.coreRunValidation.dataset.kind;
+  elements.coreRunFormHeading.textContent = coreRun ? "Edit core run details" : "Core run details";
+  elements.saveCoreRunButton.textContent = coreRun ? "Save core run" : "Add core run";
+  elements.deleteCoreRunButton.hidden = !coreRun;
+  elements.coreRunForm.hidden = false;
+
+  if (coreRun) {
+    elements.coreRunFromDepth.value = coreRun.fromDepth.toFixed(2);
+    elements.coreRunToDepth.value = coreRun.toDepth.toFixed(2);
+    elements.recoveredCoreLength.value = coreRun.recoveredLength.toFixed(2);
+    elements.qualifyingCoreLength.value = coreRun.qualifyingLength.toFixed(2);
+  } else {
+    const deepestRun = Math.max(0, ...project.coreRuns.map((entry) => entry.toDepth));
+    const fromDepth = Math.min(deepestRun, MAX_DEPTH - 1);
+    elements.coreRunFromDepth.value = fromDepth.toFixed(2);
+    elements.coreRunToDepth.value = (fromDepth + 1).toFixed(2);
+  }
+  renderCoreRunList();
+  elements.coreRunFromDepth.focus();
+}
+
+function cancelCoreRunEdit() {
+  selectedCoreRunId = null;
+  elements.coreRunForm.reset();
+  elements.coreRunForm.hidden = true;
+  elements.coreRunValidation.textContent = "";
+  delete elements.coreRunValidation.dataset.kind;
+  renderCoreRunList();
+}
+
+function coreRunIntervalsOverlap(candidate, entries, exceptId = null) {
+  return entries.some(
+    (entry) =>
+      entry.id !== exceptId &&
+      candidate.fromDepth < entry.toDepth - 0.0001 &&
+      entry.fromDepth < candidate.toDepth - 0.0001,
+  );
+}
+
+function showCoreRunValidation(message) {
+  elements.coreRunValidation.textContent = message;
+  elements.coreRunValidation.dataset.kind = "error";
+  announce(message, "error");
+}
+
+function saveCoreRun(event) {
+  event.preventDefault();
+  elements.coreRunValidation.textContent = "";
+  delete elements.coreRunValidation.dataset.kind;
+  const existing = project.coreRuns.find((entry) => entry.id === selectedCoreRunId);
+  const candidate = {
+    id: existing?.id || createId(),
+    fromDepth: Number(elements.coreRunFromDepth.value),
+    toDepth: Number(elements.coreRunToDepth.value),
+    recoveredLength: Number(elements.recoveredCoreLength.value),
+    qualifyingLength: Number(elements.qualifyingCoreLength.value),
+  };
+  const runLength = candidate.toDepth - candidate.fromDepth;
+
+  if (!validInterval(candidate.fromDepth, candidate.toDepth)) {
+    showCoreRunValidation(`Enter a valid core run interval between 0 and ${MAX_DEPTH} m; the to depth must be at least 0.05 m deeper.`);
+    return;
+  }
+  if (
+    !Number.isFinite(candidate.recoveredLength) ||
+    candidate.recoveredLength < 0 ||
+    candidate.recoveredLength > runLength + 0.0001
+  ) {
+    showCoreRunValidation(`Recovered core length must be between 0 and ${runLength.toFixed(2)} m.`);
+    return;
+  }
+  if (
+    !Number.isFinite(candidate.qualifyingLength) ||
+    candidate.qualifyingLength < 0 ||
+    candidate.qualifyingLength > candidate.recoveredLength + 0.0001
+  ) {
+    showCoreRunValidation("Qualifying core length must be between 0 and the recovered core length.");
+    return;
+  }
+  if (coreRunIntervalsOverlap(candidate, project.coreRuns, candidate.id)) {
+    showCoreRunValidation("This core run overlaps another core run. Adjust the from/to depths first.");
+    return;
+  }
+
+  project.coreRuns = existing
+    ? project.coreRuns.map((entry) => (entry.id === existing.id ? candidate : entry))
+    : [...project.coreRuns, candidate];
+  project.coreRuns.sort((a, b) => a.fromDepth - b.fromDepth);
+  cancelCoreRunEdit();
+  renderCoreRunPanel();
+  queueSave();
+}
+
+function removeCoreRun(id, runNumber) {
+  if (!window.confirm(`Remove core run ${runNumber}?`)) return;
+  project.coreRuns = project.coreRuns.filter((coreRun) => coreRun.id !== id);
+  if (selectedCoreRunId === id) cancelCoreRunEdit();
+  renderCoreRunPanel();
   queueSave();
 }
 
@@ -951,9 +1215,9 @@ function editRun(id) {
 async function removePhoto(id) {
   const image = photoForId(id);
   if (!image) return;
-  const runCount = project.runs.filter((run) => run.imageId === id).length;
-  const message = runCount > 0
-    ? `Remove "${image.name}" and its ${runCount} marked ${runCount === 1 ? "run" : "runs"}?`
+  const rowCount = project.runs.filter((run) => run.imageId === id).length;
+  const message = rowCount > 0
+    ? `Remove "${image.name}" and its ${rowCount} marked ${rowCount === 1 ? "row" : "rows"}?`
     : `Remove "${image.name}"?`;
   if (!window.confirm(message)) return;
 
@@ -1117,7 +1381,10 @@ function clearObjectUrls() {
 
 async function newProject() {
   const hasContent =
-    project.images.length > 0 || project.runs.length > 0 || project.zones.length > 0;
+    project.images.length > 0 ||
+    project.runs.length > 0 ||
+    project.coreRuns.length > 0 ||
+    project.zones.length > 0;
   if (hasContent && !window.confirm("Start a new project? Export the current project first if you need to keep it.")) {
     return;
   }
@@ -1126,6 +1393,7 @@ async function newProject() {
   project = createProject();
   activeImageId = null;
   selectedRunId = null;
+  selectedCoreRunId = null;
   selectedZoneId = null;
   pendingCrop = null;
   draftZone = null;
@@ -1170,6 +1438,7 @@ async function exportProject() {
       locationCrs: project.locationCrs,
       images,
       runs: project.runs,
+      coreRuns: project.coreRuns,
       zones: project.zones,
     };
     const file = new Blob([JSON.stringify(exportDocument)], { type: "application/json" });
@@ -1227,6 +1496,82 @@ function renderReportLayerDetails(container, zone) {
   }
   if (details.childElementCount > 0) card.append(details);
   container.append(card);
+}
+
+function renderReportCoreRecovery(container, pageStart, pageEnd, pageIndex) {
+  const section = document.createElement("section");
+  section.className = "pdf-recovery-section";
+  appendReportText(section, "h2", "Core recovery: TCR and RQD");
+  const coreRuns = [...project.coreRuns]
+    .sort((a, b) => a.fromDepth - b.fromDepth)
+    .map((coreRun, index) => ({ coreRun, index }));
+
+  if (coreRuns.length === 0) {
+    appendReportText(section, "p", "No core recovery parameters entered.");
+    container.append(section);
+    return;
+  }
+
+  if (pageIndex === 0) {
+    const totals = overallCoreRunResults();
+    appendReportText(
+      section,
+      "p",
+      `Overall weighted results: drilled ${totals.runLength.toFixed(2)} m; recovered ` +
+        `${totals.recoveredLength.toFixed(2)} m; qualifying ${totals.qualifyingLength.toFixed(2)} m; ` +
+        `TCR ${totals.tcr.toFixed(1)}%; RQD ${totals.rqd.toFixed(1)}%.`,
+      "pdf-recovery-summary",
+    );
+  }
+
+  const pageRuns = coreRuns.filter(
+    ({ coreRun }) => coreRun.fromDepth >= pageStart && coreRun.fromDepth < pageEnd,
+  );
+  if (pageRuns.length === 0) {
+    appendReportText(section, "p", "No core runs start in this depth interval.");
+    container.append(section);
+    return;
+  }
+
+  const table = document.createElement("table");
+  table.className = "pdf-recovery-table";
+  table.setAttribute("aria-label", "Core recovery and TCR and RQD results");
+  const header = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  for (const label of [
+    "Core run",
+    "From–to (m)",
+    "Run length (m)",
+    "Recovered (m)",
+    "Qualifying (m)",
+    "TCR",
+    "RQD",
+  ]) {
+    appendReportText(headerRow, "th", label);
+  }
+  header.append(headerRow);
+  table.append(header);
+
+  const body = document.createElement("tbody");
+  for (const { coreRun, index } of pageRuns) {
+    const results = coreRunResults(coreRun);
+    const row = document.createElement("tr");
+    for (const value of [
+      `Core run ${index + 1}`,
+      `${coreRun.fromDepth.toFixed(2)}–${coreRun.toDepth.toFixed(2)}`,
+      results.runLength.toFixed(2),
+      coreRun.recoveredLength.toFixed(2),
+      coreRun.qualifyingLength.toFixed(2),
+      `${results.tcr.toFixed(1)}%`,
+      `${results.rqd.toFixed(1)}%`,
+    ]) {
+      appendReportText(row, "td", value);
+    }
+    body.append(row);
+  }
+  table.append(body);
+  section.append(table);
+  container.append(section);
 }
 
 async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
@@ -1314,6 +1659,7 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
 
   const detailsColumn = document.createElement("section");
   detailsColumn.className = "pdf-details-column";
+  renderReportCoreRecovery(detailsColumn, pageStart, pageEnd, pageIndex);
   appendReportText(detailsColumn, "h2", "Layer descriptions");
   const zones = [...project.zones]
     .filter((zone) => zone.bottomDepth > pageStart && zone.topDepth < pageEnd)
@@ -1337,6 +1683,7 @@ async function exportPdf() {
     const maxDepth = Math.max(
       0,
       ...project.runs.map((run) => run.bottomDepth),
+      ...project.coreRuns.map((coreRun) => coreRun.toDepth),
       ...project.zones.map((zone) => zone.bottomDepth),
     );
     const pageCount = Math.max(1, Math.ceil(maxDepth / PDF_PAGE_DEPTH_METRES));
@@ -1390,6 +1737,7 @@ async function importProject(file) {
     document.version !== 1 ||
     !Array.isArray(document.images) ||
     !Array.isArray(document.runs) ||
+    (typeof document.coreRuns !== "undefined" && !Array.isArray(document.coreRuns)) ||
     !Array.isArray(document.zones)
   ) {
     throw new Error("This is not a supported Core Log Builder project file.");
@@ -1426,13 +1774,18 @@ async function importProject(file) {
     locationCrs: document.locationCrs,
     images,
     runs: document.runs,
+    coreRuns: Array.isArray(document.coreRuns) ? document.coreRuns : [],
     zones: document.zones.map(normalizeZone),
   });
   if (!isStoredProject(candidate)) {
     throw new Error("Project data is incomplete or contains invalid depth intervals.");
   }
-  if (overlapping(candidate.runs) || overlapping(candidate.zones)) {
-    throw new Error("The project contains overlapping runs or layers. Resolve them before importing.");
+  if (
+    overlapping(candidate.runs) ||
+    overlapping(candidate.zones) ||
+    overlappingCoreRuns(candidate.coreRuns)
+  ) {
+    throw new Error("The project contains overlapping photo rows, core runs, or layers. Resolve them before importing.");
   }
   return candidate;
 }
@@ -1442,6 +1795,14 @@ function overlapping(intervals) {
   return sorted.some((entry, index) => {
     const next = sorted[index + 1];
     return next && next.topDepth < entry.bottomDepth - 0.0001;
+  });
+}
+
+function overlappingCoreRuns(coreRuns) {
+  const sorted = [...coreRuns].sort((a, b) => a.fromDepth - b.fromDepth);
+  return sorted.some((entry, index) => {
+    const next = sorted[index + 1];
+    return next && next.fromDepth < entry.toDepth - 0.0001;
   });
 }
 
@@ -1457,6 +1818,7 @@ async function handleProjectImport(file) {
     project = imported;
     activeImageId = project.images[0]?.id || null;
     selectedRunId = null;
+    selectedCoreRunId = null;
     selectedZoneId = null;
     pendingCrop = null;
     draftZone = null;
@@ -1682,9 +2044,19 @@ elements.resetZoomButton.addEventListener("click", () => {
 });
 elements.imagesTab.addEventListener("click", () => setActivePanel("images"));
 elements.zonesTab.addEventListener("click", () => setActivePanel("zones"));
+elements.parametersTab.addEventListener("click", () => setActivePanel("parameters"));
 elements.zoneForm.addEventListener("submit", saveZone);
 elements.cancelZoneButton.addEventListener("click", cancelZoneEdit);
 elements.deleteZoneButton.addEventListener("click", deleteSelectedZone);
+elements.newCoreRunButton.addEventListener("click", () => openCoreRunForm());
+elements.coreRunForm.addEventListener("submit", saveCoreRun);
+elements.cancelCoreRunButton.addEventListener("click", cancelCoreRunEdit);
+elements.deleteCoreRunButton.addEventListener("click", () => {
+  const index = [...project.coreRuns]
+    .sort((a, b) => a.fromDepth - b.fromDepth)
+    .findIndex((coreRun) => coreRun.id === selectedCoreRunId);
+  if (index >= 0) removeCoreRun(selectedCoreRunId, index + 1);
+});
 
 elements.photoOverlay.addEventListener("pointerdown", (event) => {
   if (!markingRun || event.button !== 0) return;

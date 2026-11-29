@@ -13,7 +13,7 @@ published at [sameeraphy.github.io/engineering-tools/PLT/](https://sameeraphy.gi
 ## Core Log Builder
 
 The browser-only Core Log Builder is in [`CoreLog/`](./CoreLog/). It lets users add core-box
-photos, mark individual tray runs, assign measured-depth intervals and image direction, then
+photos, mark individual tray rows, assign measured-depth intervals and image direction, then
 create zones with rock name, grain size, colour, texture, moisture, strength, weathering,
 alteration, defects, stratigraphic unit, geological structure, and other notes. Borehole location
 can be entered manually or filled from browser GPS. Projects autosave in the current browser and
@@ -22,13 +22,18 @@ GPS capture is projected to GDA2020 / MGA Zone 55 (EPSG:7855) for indicative loc
 GPS does not provide the survey-grade datum epoch/realization needed for precise survey coordinates.
 Manual location entries are preserved as entered.
 
-Depth is mapped evenly across each marked run. Users should represent core loss as an
+The Parameters tab records each drilled core run's from/to depths, recovered core length, and
+qualifying core length. It calculates per-run and overall TCR and RQD; qualifying length is entered
+as the measured length of sound core pieces at least 0.10 m long, subject to the project reporting
+standard.
+
+Depth is mapped evenly across each marked row. Users should represent core loss as an
 unphotographed interval and verify depth contacts against field records before reporting.
-The vertical log preserves run-image proportions and derives a common display scale from source
+The vertical log preserves row-image proportions and derives a common display scale from source
 photo resolution. Its 50–300% zoom controls keep the depth axis aligned, always show two-decimal
-depth labels, and place run labels beside the core images rather than over them. Export PDF opens
-the browser print dialog; choose “Save as PDF” to save a report with the vertical log on the left
-and entered layer details alongside it.
+depth labels, and place row labels beside the core images rather than over them. Export PDF opens
+the browser print dialog; choose “Save as PDF” to save a report with the vertical log, core recovery
+results, and entered layer details.
 
 ## Publishing
 
