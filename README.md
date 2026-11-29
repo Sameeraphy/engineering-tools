@@ -32,8 +32,9 @@ unphotographed interval and verify depth contacts against field records before r
 The vertical log preserves row-image proportions and derives a common display scale from source
 photo resolution. Its 50–300% zoom controls keep the depth axis aligned, always show two-decimal
 depth labels, and place row labels beside the core images rather than over them. Export PDF opens
-the browser print dialog; choose “Save as PDF” to save a report with the vertical log, core recovery
-results, and entered layer details.
+the browser print dialog; choose “Save as PDF” to save a report with photos positioned against a
+depth scale, numbered layer bands linked to their descriptions, core recovery results, and project
+metadata. Longer logs are split into depth-referenced pages.
 
 ## Publishing
 

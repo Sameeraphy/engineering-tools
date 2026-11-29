@@ -8,8 +8,8 @@ const MAX_LOG_ZOOM = 3;
 const LOG_ZOOM_STEP = 0.25;
 const MIN_DEPTH_MARK_SPACING = 64;
 const MAX_DEPTH_MARKS = 5000;
-const PDF_PIXELS_PER_METRE = 75;
-const PDF_PAGE_DEPTH_METRES = 8.5;
+const PDF_PIXELS_PER_METRE = 144;
+const PDF_PAGE_DEPTH_METRES = 3.5;
 const MAX_DEPTH = 500;
 const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const MAX_PROJECT_BYTES = 150 * 1024 * 1024;
@@ -1462,10 +1462,15 @@ function appendReportText(parent, tagName, text, className = "") {
   return element;
 }
 
-function renderReportLayerDetails(container, zone) {
+function renderReportLayerDetails(container, zone, layerNumber) {
   const card = document.createElement("section");
   card.className = "pdf-layer";
-  appendReportText(card, "h4", zone.rockName || "Unnamed layer");
+  card.style.setProperty("--pdf-zone-color", ZONE_COLOURS[layerNumber % ZONE_COLOURS.length]);
+  const heading = document.createElement("div");
+  heading.className = "pdf-layer-heading";
+  appendReportText(heading, "span", String(layerNumber + 1).padStart(2, "0"), "pdf-layer-number");
+  appendReportText(heading, "h4", zone.rockName || "Unnamed layer");
+  card.append(heading);
   appendReportText(
     card,
     "p",
@@ -1525,10 +1530,10 @@ function renderReportCoreRecovery(container, pageStart, pageEnd, pageIndex) {
   }
 
   const pageRuns = coreRuns.filter(
-    ({ coreRun }) => coreRun.fromDepth >= pageStart && coreRun.fromDepth < pageEnd,
+    ({ coreRun }) => coreRun.toDepth > pageStart && coreRun.fromDepth < pageEnd,
   );
   if (pageRuns.length === 0) {
-    appendReportText(section, "p", "No core runs start in this depth interval.");
+    appendReportText(section, "p", "No core runs overlap this depth interval.");
     container.append(section);
     return;
   }
@@ -1590,7 +1595,9 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
   appendReportText(
     header,
     "p",
-    `Vertical core log · Page ${pageIndex + 1} of ${pageCount}`,
+    `BOREHOLE CORE LOG · DEPTH INTERVAL ${pageStart.toFixed(2)}–${pageEnd.toFixed(2)} m · PAGE ${
+      pageIndex + 1
+    } OF ${pageCount}`,
     "pdf-page-subtitle",
   );
   const locationText = project.location
@@ -1601,6 +1608,20 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
       }`
     : "Borehole location not entered";
   appendReportText(header, "p", locationText, "pdf-page-location");
+  const reportMeta = document.createElement("div");
+  reportMeta.className = "pdf-report-meta";
+  for (const [label, value] of [
+    ["Logged depth", `${maxDepth.toFixed(2)} m`],
+    ["Photo rows", String(project.runs.length)],
+    ["Described layers", String(project.zones.length)],
+    ["Core runs", String(project.coreRuns.length)],
+  ]) {
+    const item = document.createElement("div");
+    appendReportText(item, "span", label);
+    appendReportText(item, "strong", value);
+    reportMeta.append(item);
+  }
+  header.append(reportMeta);
   page.append(header);
 
   const content = document.createElement("div");
@@ -1613,11 +1634,15 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
   const visualDepth = visibleDepth > 0 ? visibleDepth : PDF_PAGE_DEPTH_METRES;
   visual.style.height = `${visualDepth * PDF_PIXELS_PER_METRE}px`;
 
+  const grid = document.createElement("div");
+  grid.className = "pdf-depth-grid";
   const axis = document.createElement("div");
   axis.className = "pdf-depth-axis";
+  const layerTrack = document.createElement("div");
+  layerTrack.className = "pdf-layer-track";
   const track = document.createElement("div");
   track.className = "pdf-core-track";
-  visual.append(axis, track);
+  visual.append(grid, axis, layerTrack, track);
 
   const axisEnd = pageStart + visualDepth;
   const ticks = new Set([pageStart, axisEnd]);
@@ -1627,9 +1652,29 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
   for (const depth of [...ticks].sort((a, b) => a - b)) {
     const mark = document.createElement("div");
     mark.className = "pdf-depth-mark";
-    mark.style.top = `${(depth - pageStart) * PDF_PIXELS_PER_METRE}px`;
+    const top = (depth - pageStart) * PDF_PIXELS_PER_METRE;
+    mark.style.top = `${top}px`;
     appendReportText(mark, "span", `${depth.toFixed(2)} m`);
     axis.append(mark);
+    const gridMark = document.createElement("span");
+    gridMark.className = "pdf-depth-grid-mark";
+    gridMark.style.top = `${top}px`;
+    grid.append(gridMark);
+  }
+
+  const sortedZones = [...project.zones].sort((a, b) => a.topDepth - b.topDepth);
+  for (const [layerNumber, zone] of sortedZones.entries()) {
+    if (zone.bottomDepth <= pageStart || zone.topDepth >= pageEnd) continue;
+    const layer = document.createElement("div");
+    layer.className = "pdf-layer-band";
+    layer.style.setProperty("--pdf-zone-color", ZONE_COLOURS[layerNumber % ZONE_COLOURS.length]);
+    layer.style.top = `${(Math.max(zone.topDepth, pageStart) - pageStart) * PDF_PIXELS_PER_METRE}px`;
+    layer.style.height = `${
+      (Math.min(zone.bottomDepth, pageEnd) - Math.max(zone.topDepth, pageStart)) *
+      PDF_PIXELS_PER_METRE
+    }px`;
+    appendReportText(layer, "span", String(layerNumber + 1).padStart(2, "0"));
+    layerTrack.append(layer);
   }
 
   const runs = project.runs.filter(
@@ -1655,22 +1700,42 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
     label.style.left = `calc(50% + ${runWidth / 2 + 3}px)`;
   }
   logColumn.append(visual);
+  appendReportText(
+    logColumn,
+    "p",
+    "Numbered depth bands correspond to the descriptions at right.",
+    "pdf-log-legend",
+  );
   content.append(logColumn);
 
   const detailsColumn = document.createElement("section");
   detailsColumn.className = "pdf-details-column";
   renderReportCoreRecovery(detailsColumn, pageStart, pageEnd, pageIndex);
   appendReportText(detailsColumn, "h2", "Layer descriptions");
-  const zones = [...project.zones]
-    .filter((zone) => zone.bottomDepth > pageStart && zone.topDepth < pageEnd)
-    .sort((a, b) => a.topDepth - b.topDepth);
+  const zones = sortedZones
+    .map((zone, index) => ({ zone, index }))
+    .filter(({ zone }) => zone.bottomDepth > pageStart && zone.topDepth < pageEnd);
   if (zones.length === 0) {
     appendReportText(detailsColumn, "p", "No layer descriptions in this depth interval.");
   } else {
-    for (const zone of zones) renderReportLayerDetails(detailsColumn, zone);
+    for (const { zone, index } of zones) renderReportLayerDetails(detailsColumn, zone, index);
   }
   content.append(detailsColumn);
   page.append(content);
+
+  const footer = document.createElement("footer");
+  footer.className = "pdf-page-footer";
+  appendReportText(
+    footer,
+    "span",
+    "Depths in metres · Verify photo-depth alignment against field records",
+  );
+  appendReportText(
+    footer,
+    "span",
+    "TCR = recovered/drilled · RQD = qualifying/drilled (criteria per project standard)",
+  );
+  page.append(footer);
   return page;
 }
 
