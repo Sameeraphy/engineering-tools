@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Calculate the point load strength index, Is(50), and an estimated UCS using AS 4133.4.1."
+      content="Calculate the point load strength index, Is(50), using AS 4133.4.1."
     />
     <title>AS 4133.4.1 Point Load Test Calculator | Sameera Jayathunge</title>
     <script>
@@ -50,7 +50,7 @@
           <h1>Point Load Test Calculator</h1>
           <p class="intro">
             Enter specimen geometry and failure load to calculate the point load
-            strength index, Is(50), and an estimated UCS.
+            strength index, Is(50).
           </p>
         </header>
 
@@ -70,27 +70,63 @@
 
             <div class="field-group">
               <label for="rockType">Rock type</label>
-              <select id="rockType">
-                <option value="granite">Granite</option>
-                <option value="basalt">Basalt</option>
-                <option value="limestone">Limestone</option>
-                <option value="sandstone">Sandstone</option>
-                <option value="siltstone">Siltstone</option>
-                <option value="mudstone">Mudstone / shale</option>
-                <option value="schist">Schist / gneiss</option>
-                <option value="marble">Marble</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="kFactor">UCS conversion factor, K</label>
               <input
-                id="kFactor"
-                type="number"
-                step="0.1"
-                min="0.1"
-                placeholder="e.g. 23.0"
+                id="rockType"
+                type="text"
+                list="rockTypeOptions"
+                maxlength="100"
               />
+              <datalist id="rockTypeOptions">
+                <option value="CONGLOMERATE"></option>
+                <option value="BRECCIA"></option>
+                <option value="SANDSTONE"></option>
+                <option value="MUDSTONE"></option>
+                <option value="SILTSTONE"></option>
+                <option value="CLAYSTONE"></option>
+                <option value="LIMESTONE"></option>
+                <option value="DOLOMITE"></option>
+                <option value="CALCIRUDITE"></option>
+                <option value="CALCARENITE"></option>
+                <option value="CALCISILTITE"></option>
+                <option value="CALCILUTITE"></option>
+                <option value="AGGLOMERATE"></option>
+                <option value="VOLCANIC BRECCIA"></option>
+                <option value="TUFF"></option>
+                <option value="GREYWACKE"></option>
+                <option value="ARKOSE"></option>
+                <option value="QUARTZOSE SANDSTONE"></option>
+                <option value="SHALE"></option>
+                <option value="COAL"></option>
+                <option value="EVAPORITE"></option>
+                <option value="FLINT"></option>
+                <option value="CHERT"></option>
+                <option value="GRANITE"></option>
+                <option value="MICROGRANITE"></option>
+                <option value="RHYOLITE"></option>
+                <option value="DIORITE"></option>
+                <option value="MICRODIORITE"></option>
+                <option value="ANDESITE"></option>
+                <option value="GABRO"></option>
+                <option value="DOLERITE"></option>
+                <option value="BASALT"></option>
+                <option value="PEGMATITE"></option>
+                <option value="OBSIDIAN"></option>
+                <option value="VOLCANIC GLASS"></option>
+                <option value="APLITE"></option>
+                <option value="PORPHYRY"></option>
+                <option value="GNEISS"></option>
+                <option value="SCHIST"></option>
+                <option value="PHYLLITE"></option>
+                <option value="SLATE"></option>
+                <option value="MARBLE"></option>
+                <option value="QUARTZITE"></option>
+                <option value="SERPENTINITE"></option>
+                <option value="HORNFELS"></option>
+                <option value="FERRICRETE"></option>
+                <option value="SILCRETE"></option>
+                <option value="CALCRETE"></option>
+                <option value="GYPCRETE"></option>
+              </datalist>
             </div>
 
             <div id="dynamicInputs"></div>
@@ -98,7 +134,7 @@
             <div class="field-group inline unit-group">
               <label for="loadUnit">Load at failure</label>
               <div class="inline-inputs">
-                <input id="peakLoad" type="number" step="0.01" placeholder="e.g. 12.5" />
+                <input id="peakLoad" type="number" step="0.01" />
                 <select id="loadUnit">
                   <option value="kN">kN</option>
                   <option value="N">N</option>
@@ -107,7 +143,7 @@
             </div>
 
             <div class="button-row">
-              <button id="calculateBtn" type="button">Calculate UCS</button>
+              <button id="calculateBtn" type="button">Calculate Is(50)</button>
               <button id="resetBtn" type="button" class="secondary">Reset</button>
             </div>
           </section>

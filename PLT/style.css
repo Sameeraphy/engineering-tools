@@ -344,14 +344,23 @@ button.secondary:hover {
   font-weight: 700;
 }
 
-.sketch-wrap {
+.parameter-figure {
   overflow: hidden;
+  margin: 0;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--figure-bg);
 }
 
-.sketch-wrap svg {
+.parameter-figure figcaption {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.parameter-figure img {
   display: block;
   width: 100%;
   height: auto;
