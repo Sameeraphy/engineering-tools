@@ -5,10 +5,19 @@ Public collection of engineering calculators and technical resources by Sameera 
 ## Point Load Test Calculator
 
 The AS 4133.4.1 Point Load Test Calculator is in [`PLT/`](./PLT/). It supports diametral core,
-axial core, block, and irregular-lump specimens, and reports Is, Is(50), and estimated UCS.
+axial core, block, and irregular-lump specimens, and reports Is and Is(50).
 
 The calculator is a static HTML, CSS, and JavaScript app with no build dependencies. Its source is
 published at [sameeraphy.github.io/engineering-tools/PLT/](https://sameeraphy.github.io/engineering-tools/PLT/).
+
+## Particle Size Distribution Plotter
+
+The browser-only PSD tool is in [`PSD/`](./PSD/). It provides an editable sieve-analysis
+worksheet for multiple samples, validates percentage-passing data, and plots logarithmic grading
+curves over the supplied clay, silt, sand, gravel, cobble, and boulder particle-size bands. Results
+can be exported as CSV or SVG. Data is saved only in the current browser; the tool is an analysis
+and plotting aid and does not replace the laboratory procedures and quality requirements of
+AS 1289.3.6.1.
 
 ## Core Log Builder
 

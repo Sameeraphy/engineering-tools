@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Enter sieve-analysis results and create particle-size distribution curves."
+    />
+    <title>Particle Size Distribution Plotter | Sameera Jayathunge</title>
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      let savedTheme = null;
+      try {
+        savedTheme = localStorage.getItem("site-theme");
+      } catch {
+        console.warn("Could not read the saved theme preference.");
+      }
+
+      document.documentElement.dataset.theme =
+        savedTheme === "light" || savedTheme === "dark"
+          ? savedTheme
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="https://sameeraphy.github.io/">Sameera Jayathunge</a>
+      <nav aria-label="Main navigation">
+        <a href="https://sameeraphy.github.io/">Main site</a>
+        <a href="../">Engineering tools</a>
+      </nav>
+      <button id="themeToggle" class="theme-toggle" type="button">Dark mode</button>
+    </header>
+
+    <main class="tool-shell">
+      <header class="page-heading">
+        <div>
+          <p class="eyebrow">AS 1289.3.6.1 reference</p>
+          <h1>Particle Size Distribution Plotter</h1>
+          <p class="intro">
+            Enter percentage passing for one or more samples, validate the sieve sequence, and
+            generate logarithmic grading curves for laboratory review.
+          </p>
+        </div>
+        <button id="clearButton" class="button secondary" type="button">Clear worksheet</button>
+      </header>
+
+      <p class="privacy-note">
+        Data is stored only in this browser. This plotting aid supports review of sieve-analysis
+        results; it does not replace the sampling, specimen preparation, test procedure, equipment,
+        tolerances, or reporting requirements of AS 1289.3.6.1.
+      </p>
+
+      <div class="tabs" role="tablist" aria-label="PSD workspace">
+        <button
+          id="dataTab"
+          class="tab is-active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="dataPanel"
+        >
+          Data
+        </button>
+        <button
+          id="chartTab"
+          class="tab"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="chartPanel"
+        >
+          Grading curves
+        </button>
+      </div>
+
+      <section id="dataPanel" class="tab-panel" role="tabpanel" aria-labelledby="dataTab">
+        <div class="panel-toolbar">
+          <div>
+            <h2>Sieve-analysis worksheet</h2>
+            <p id="tableHint" class="helper-text">
+              Enter 0–100% passing in the sieves tested. Percentage passing normally increases as
+              you move right to larger sieve sizes. You can paste rows copied from Excel.
+            </p>
+          </div>
+          <div class="button-group">
+            <button id="addSampleButton" class="button secondary" type="button">
+              Add sample
+            </button>
+            <button id="exportCsvButton" class="button secondary" type="button">
+              Export CSV
+            </button>
+            <button id="generateButton" class="button" type="button">
+              Generate grading curves
+            </button>
+          </div>
+        </div>
+
+        <div id="validationMessage" class="validation-message" role="status" aria-live="polite"></div>
+
+        <div class="worksheet-wrap">
+          <table id="dataTable" class="data-table">
+            <caption class="visually-hidden">
+              Percentage passing results by sample and sieve size
+            </caption>
+            <thead id="tableHead"></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+
+        <div class="worksheet-notes">
+          <p><strong>Required convention:</strong> percentage passing, not percentage retained.</p>
+          <p>
+            Blank cells are treated as untested sizes and omitted as points. Entered points are
+            connected by straight segments in logarithmic particle-size space.
+          </p>
+        </div>
+      </section>
+
+      <section
+        id="chartPanel"
+        class="tab-panel"
+        role="tabpanel"
+        aria-labelledby="chartTab"
+        hidden
+      >
+        <div class="panel-toolbar chart-toolbar">
+          <div>
+            <h2>Particle-size distribution</h2>
+            <p class="helper-text">
+              Particle size increases from left to right on a logarithmic micrometre scale.
+            </p>
+          </div>
+          <div class="button-group">
+            <button id="editDataButton" class="button secondary" type="button">Edit data</button>
+            <button id="exportChartButton" class="button secondary" type="button" disabled>
+              Download SVG
+            </button>
+            <button id="printButton" class="button secondary" type="button" disabled>
+              Print chart
+            </button>
+          </div>
+        </div>
+
+        <div id="chartSummary" class="chart-summary" aria-live="polite"></div>
+        <div id="chartContainer" class="chart-container">
+          <div class="chart-empty">
+            Enter valid results on the Data tab, then select “Generate grading curves”.
+          </div>
+        </div>
+        <div id="chartLegend" class="chart-legend"></div>
+        <p class="chart-note">
+          Fraction boundaries shown: boulders, cobbles, coarse/medium/fine gravel, coarse/medium/fine
+          sand, silt, and clay. Boundaries are based on the particle-size definitions supplied for
+          this worksheet and displayed for interpretation.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Sameera Jayathunge · Geotechnical engineering</span>
+      <a href="https://sameeraphy.github.io/">Return to main site</a>
+    </footer>
+
+    <script src="../PLT/theme.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
