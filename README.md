@@ -19,9 +19,9 @@ can be exported as CSV or SVG. Data is saved only in the current browser; the to
 and plotting aid and does not replace the laboratory procedures and quality requirements of
 AS 1289.3.6.1.
 
-## Core Log Builder
+## Borehole Log Builder
 
-The browser-only Core Log Builder is in [`CoreLog/`](./CoreLog/). It lets users add core-box
+The browser-only Borehole Log Builder is in [`CoreLog/`](./CoreLog/). It lets users add core-box
 photos, mark individual tray rows, assign measured-depth intervals and image direction, then
 create zones with rock name, grain size, colour, texture, moisture, strength, weathering,
 alteration, defects, stratigraphic unit, geological structure, and other notes. Layers can be

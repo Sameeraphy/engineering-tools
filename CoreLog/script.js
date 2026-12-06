@@ -262,7 +262,7 @@ function announce(message, kind = "info") {
 function openDatabase() {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) {
-      reject(new Error("This browser does not support local project storage."));
+      reject(new Error("This browser does not support local borehole storage."));
       return;
     }
 
@@ -471,16 +471,16 @@ async function loadProject() {
 
     if (stored) {
       if (!isStoredProject(stored)) {
-        throw new Error("The saved project is not valid. Export it for recovery before starting over.");
+        throw new Error("The saved borehole is not valid. Export it for recovery before starting over.");
       }
       project = normalizeProject(stored);
       activeImageId = project.images[0]?.id || null;
-      announce("Saved project restored from this browser.", "success");
+      announce("Saved borehole restored from this browser.", "success");
     } else {
-      announce("Ready. Project changes autosave in this browser.");
+      announce("Ready. Borehole changes autosave in this browser.");
     }
   } catch (error) {
-    announce(`Local autosave is unavailable: ${error.message} Export your project to keep a backup.`, "error");
+    announce(`Local autosave is unavailable: ${error.message} Export your borehole to keep a backup.`, "error");
   }
 
   elements.projectName.value = project.name;
@@ -500,7 +500,7 @@ function queueSave() {
   announce("Unsaved changes…");
   saveTimer = window.setTimeout(() => {
     persistProject().catch((error) => {
-      announce(`Autosave failed: ${error.message} Export your project to keep a backup.`, "error");
+      announce(`Autosave failed: ${error.message} Export your borehole to keep a backup.`, "error");
     });
   }, 450);
 }
@@ -1598,7 +1598,7 @@ async function newProject() {
     project.runs.length > 0 ||
     project.coreRuns.length > 0 ||
     project.zones.length > 0;
-  if (hasContent && !window.confirm("Start a new project? Export the current project first if you need to keep it.")) {
+  if (hasContent && !window.confirm("Start a new borehole? Export the current borehole first if you need to keep it.")) {
     return;
   }
   window.clearTimeout(saveTimer);
@@ -1616,9 +1616,9 @@ async function newProject() {
   renderAll();
   try {
     await persistProject();
-    announce("New project created and saved in this browser.", "success");
+    announce("New borehole created and saved in this browser.", "success");
   } catch (error) {
-    announce(`Could not save the new project: ${error.message}`, "error");
+    announce(`Could not save the new borehole: ${error.message}`, "error");
   }
 }
 
@@ -1659,12 +1659,12 @@ async function exportProject() {
     const url = URL.createObjectURL(file);
     const link = window.document.createElement("a");
     link.href = url;
-    link.download = `${project.name.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "core-log"}.json`;
+    link.download = `${project.name.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "borehole"}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    announce("Project exported with its photos and log data.", "success");
+    announce("Borehole exported with its photos and log data.", "success");
   } catch (error) {
-    announce(`Could not export the project: ${error.message}`, "error");
+    announce(`Could not export the borehole: ${error.message}`, "error");
   }
 }
 
@@ -1835,7 +1835,7 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
 
   const header = document.createElement("header");
   header.className = "pdf-page-header";
-  appendReportText(header, "h1", project.name || "Core log report");
+  appendReportText(header, "h1", project.name || "Borehole log report");
   appendReportText(
     header,
     "p",
@@ -2005,7 +2005,7 @@ async function exportPdf() {
 
     elements.pdfReport.replaceChildren(...pages);
     elements.pdfReport.hidden = false;
-    document.title = `${project.name || "Core log"} - Core Log Report`;
+    document.title = `${project.name || "Borehole log"} - Borehole Log Report`;
     window.addEventListener(
       "afterprint",
       () => {
@@ -2039,7 +2039,7 @@ function blobFromDataUrl(dataUrl) {
 
 async function importProject(file) {
   if (file.size > MAX_PROJECT_BYTES) {
-    throw new Error("Project file is larger than 150 MB.");
+    throw new Error("Borehole file is larger than 150 MB.");
   }
   const document = JSON.parse(await file.text());
   if (
@@ -2051,7 +2051,7 @@ async function importProject(file) {
     (typeof document.coreRuns !== "undefined" && !Array.isArray(document.coreRuns)) ||
     !Array.isArray(document.zones)
   ) {
-    throw new Error("This is not a supported Core Log Builder project file.");
+    throw new Error("This is not a supported Borehole Log Builder file.");
   }
 
   const images = document.images.map((image) => {
@@ -2090,14 +2090,14 @@ async function importProject(file) {
     zones: document.zones.map(normalizeZone),
   });
   if (!isStoredProject(candidate)) {
-    throw new Error("Project data is incomplete or contains invalid depth intervals.");
+    throw new Error("Borehole data is incomplete or contains invalid depth intervals.");
   }
   if (
     overlapping(candidate.runs) ||
     overlapping(candidate.zones) ||
     overlappingCoreRuns(candidate.coreRuns)
   ) {
-    throw new Error("The project contains overlapping photo rows, core runs, or layers. Resolve them before importing.");
+    throw new Error("The borehole contains overlapping photo rows, core runs, or layers. Resolve them before importing.");
   }
   return candidate;
 }
@@ -2120,7 +2120,7 @@ function overlappingCoreRuns(coreRuns) {
 
 async function handleProjectImport(file) {
   if (!file) return;
-  if (!window.confirm("Importing replaces the project currently saved in this browser. Continue?")) {
+  if (!window.confirm("Importing replaces the borehole currently saved in this browser. Continue?")) {
     return;
   }
   window.clearTimeout(saveTimer);
@@ -2137,9 +2137,9 @@ async function handleProjectImport(file) {
     setActivePanel("images");
     renderAll();
     await persistProject();
-    announce("Project imported and saved in this browser.", "success");
+    announce("Borehole imported and saved in this browser.", "success");
   } catch (error) {
-    announce(`Could not import the project: ${error.message}`, "error");
+    announce(`Could not import the borehole: ${error.message}`, "error");
   }
 }
 

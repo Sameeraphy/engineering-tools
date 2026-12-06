@@ -7,7 +7,7 @@
       name="description"
       content="Build a depth-scaled photographic rock core log in your browser."
     />
-    <title>Core Log Builder | Sameera Jayathunge</title>
+    <title>Borehole Log Builder | Sameera Jayathunge</title>
     <link rel="stylesheet" href="style.css" />
     <script>
       let savedTheme = null;
@@ -38,16 +38,16 @@
     <main class="tool-shell">
       <header class="page-heading">
         <p class="eyebrow">Geotechnical engineering</p>
-        <h1>Core Log Builder</h1>
+        <h1>Borehole Log Builder</h1>
         <p class="intro">
           Turn core-box photos into a depth-scaled vertical log. Mark tray rows, set their depth
           intervals, then select and describe geological zones.
         </p>
       </header>
 
-      <section class="project-toolbar panel" aria-label="Project controls">
+      <section class="project-toolbar panel" aria-label="Borehole controls">
         <label class="project-name-field" for="projectName">
-          <span>Project / borehole</span>
+          <span>Borehole</span>
           <input id="projectName" type="text" maxlength="100" value="New borehole" />
         </label>
         <div class="project-location-field">
@@ -83,13 +83,13 @@
           </span>
         </div>
         <div class="project-actions">
-          <button id="newProjectButton" class="button secondary" type="button">New project</button>
+          <button id="newProjectButton" class="button secondary" type="button">New borehole</button>
           <button id="exportProjectButton" class="button secondary" type="button">
-            Export project
+            Export borehole
           </button>
           <button id="exportPdfButton" class="button secondary" type="button">Export PDF</button>
           <label class="button secondary file-button" for="importProjectInput">
-            Import project
+            Import borehole
           </label>
           <input id="importProjectInput" class="visually-hidden" type="file" accept=".json,application/json" />
         </div>
@@ -99,7 +99,7 @@
       </section>
 
       <p class="privacy-note">
-        Photos, logs, and location stay in this browser. Export a project file to back it up or move
+        Photos, logs, and location stay in this browser. Export a borehole file to back it up or move
         it to another device. Export PDF opens the print dialog; choose “Save as PDF” for a report
         with the vertical log, TCR/RQD results, and entered layer details.
       </p>
@@ -256,7 +256,7 @@
               <div class="run-list-section">
                 <h3>Marked rows</h3>
                 <div id="runList" class="run-list"></div>
-                <p id="runEmpty" class="empty-message">No rows marked in this project.</p>
+                <p id="runEmpty" class="empty-message">No rows marked in this borehole.</p>
               </div>
             </div>
           </section>
