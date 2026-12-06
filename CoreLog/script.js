@@ -870,7 +870,11 @@ function updateSoilOptions() {
       ? ["With sand", "Trace sand"]
       : secondary === "Gravelly"
         ? ["With gravel", "Trace gravel"]
-        : [];
+        : secondary === "Silty"
+          ? ["With silt", "Trace silt"]
+          : secondary === "Clayey"
+            ? ["With clay", "Trace clay"]
+            : [];
   setSelectOptions(
     elements.soilFields.soilMinorComponent,
     minorOptions.filter((option) => !excludedBySecondary.includes(option)),
