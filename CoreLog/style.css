@@ -211,6 +211,11 @@ h3 {
   margin-top: 10px;
 }
 
+.location-elevation-row {
+  max-width: 520px;
+  margin-top: 10px;
+}
+
 .location-input-row input {
   min-width: 0;
   flex: 1;

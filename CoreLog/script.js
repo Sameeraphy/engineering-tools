@@ -118,6 +118,8 @@ const elements = {
   projectName: get("projectName"),
   projectLocation: get("projectLocation"),
   projectCrs: get("projectCrs"),
+  groundLevelRl: get("groundLevelRl"),
+  elevationDatum: get("elevationDatum"),
   useGpsButton: get("useGpsButton"),
   exportPdfButton: get("exportPdfButton"),
   pdfReport: get("pdfReport"),
@@ -241,6 +243,9 @@ function createProject(name = "New borehole") {
     locationSource: "",
     locationCrs: "",
     locationReference: "mga-auto",
+    coordinates: null,
+    groundLevelRl: 0,
+    elevationDatum: "",
     images: [],
     runs: [],
     coreRuns: [],
@@ -456,6 +461,12 @@ function normalizeProject(value) {
         ? value.locationCrs
         : "",
     locationReference,
+    coordinates:
+      value.coordinates && typeof value.coordinates === "object"
+        ? value.coordinates
+        : null,
+    groundLevelRl: Number.isFinite(value.groundLevelRl) ? value.groundLevelRl : 0,
+    elevationDatum: typeof value.elevationDatum === "string" ? value.elevationDatum : "",
     runs: value.runs.map(normalizePhotoRow),
     coreRuns: Array.isArray(value.coreRuns) ? value.coreRuns : [],
     zones: value.zones.map(normalizeZone),
@@ -533,6 +544,8 @@ function renderAll() {
   elements.projectName.value = project.name;
   elements.projectLocation.value = project.location;
   elements.projectCrs.value = project.locationReference || "mga-auto";
+  elements.groundLevelRl.value = Number.isFinite(project.groundLevelRl) ? project.groundLevelRl : 0;
+  elements.elevationDatum.value = project.elevationDatum || "";
   renderPhotoList();
   renderPhotoEditor();
   renderRunList();
@@ -1650,6 +1663,9 @@ async function exportProject() {
       locationSource: project.locationSource,
       locationCrs: project.locationCrs,
       locationReference: project.locationReference,
+      coordinates: project.coordinates,
+      groundLevelRl: project.groundLevelRl,
+      elevationDatum: project.elevationDatum,
       images,
       runs: project.runs,
       coreRuns: project.coreRuns,
@@ -2084,6 +2100,9 @@ async function importProject(file) {
     locationSource: document.locationSource,
     locationCrs: document.locationCrs,
     locationReference: document.locationReference,
+    coordinates: document.coordinates,
+    groundLevelRl: document.groundLevelRl,
+    elevationDatum: document.elevationDatum,
     images,
     runs: document.runs,
     coreRuns: Array.isArray(document.coreRuns) ? document.coreRuns : [],
@@ -2221,6 +2240,12 @@ function useCurrentGpsLocation() {
             `Lat ${coords.latitude.toFixed(6)}°, ` +
             `Lon ${coords.longitude.toFixed(6)}°`;
           project.locationCrs = `${CRS_OPTIONS.wgs84.label} (EPSG:4326)`;
+          project.coordinates = {
+            type: "geographic",
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            epsg: 4326,
+          };
         } else {
           const zone = CRS_OPTIONS[reference].zone ||
             Math.floor((coords.longitude + 180) / 6) + 1;
@@ -2233,6 +2258,13 @@ function useCurrentGpsLocation() {
           project.location = `E ${format.format(easting)} m, N ${format.format(northing)} m`;
           project.locationCrs =
             `GDA2020 / MGA Zone ${zone} (EPSG:${7800 + zone})`;
+          project.coordinates = {
+            type: "projected",
+            easting,
+            northing,
+            zone,
+            epsg: 7800 + zone,
+          };
         }
         project.locationSource = "gps";
         elements.projectLocation.value = project.location;
@@ -2330,16 +2362,29 @@ elements.projectLocation.addEventListener("input", () => {
   project.location = elements.projectLocation.value.slice(0, 200);
   project.locationSource = project.location ? "manual" : "";
   project.locationCrs = CRS_OPTIONS[project.locationReference].label;
+  project.coordinates = null;
   queueSave();
 });
 elements.projectCrs.addEventListener("change", () => {
   project.locationReference = elements.projectCrs.value;
   project.locationCrs = CRS_OPTIONS[project.locationReference].label;
+  project.coordinates = null;
   queueSave();
   announce(
     `${project.locationCrs} selected. GPS capture will use this reference.`,
     "success",
   );
+});
+elements.groundLevelRl.addEventListener("input", () => {
+  const parsed = Number(elements.groundLevelRl.value);
+  if (Number.isFinite(parsed)) {
+    project.groundLevelRl = parsed;
+    queueSave();
+  }
+});
+elements.elevationDatum.addEventListener("input", () => {
+  project.elevationDatum = elements.elevationDatum.value.trim().slice(0, 60);
+  queueSave();
 });
 elements.useGpsButton.addEventListener("click", useCurrentGpsLocation);
 elements.exportPdfButton.addEventListener("click", () => {

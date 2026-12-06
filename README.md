@@ -35,6 +35,16 @@ GPS capture is projected to the selected GDA2020 / MGA zone for indicative locat
 GPS does not provide the survey-grade datum epoch/realization needed for precise survey coordinates.
 Manual location entries are preserved as entered.
 
+## 3D Borehole Viewer
+
+The browser-only Borehole Viewer is in [`BoreholeViewer/`](./BoreholeViewer/). It imports one or
+more exported Borehole Log Builder JSON files, validates coordinate-reference compatibility, plots
+boreholes at their recorded locations, and renders depth-scaled soil and rock layers in an
+interactive Three.js scene. It supports orbit, pan, zoom, layer selection, visibility controls,
+ground-level interpretation, vertical exaggeration, and JSON/CSV scene export. The viewer does not
+automatically correlate or interpolate strata between boreholes; geological interpretation remains
+the engineer's responsibility.
+
 The Parameters tab records each drilled core run's from/to depths, recovered core length, and
 qualifying core length. It calculates per-run and overall TCR and RQD; qualifying length is entered
 as the measured length of sound core pieces at least 0.10 m long, subject to the project reporting

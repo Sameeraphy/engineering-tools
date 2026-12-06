@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Import Borehole Log Builder exports and inspect soil and rock layers in a 3D site model."
+    />
+    <title>3D Borehole Viewer | Sameera Jayathunge</title>
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      let savedTheme = null;
+      try { savedTheme = localStorage.getItem("site-theme"); } catch (error) {}
+      document.documentElement.dataset.theme =
+        savedTheme === "light" || savedTheme === "dark"
+          ? savedTheme
+          : window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="https://sameeraphy.github.io/">Sameera Jayathunge</a>
+      <nav aria-label="Main navigation">
+        <a href="https://sameeraphy.github.io/">Main site</a>
+        <a href="../">Engineering tools</a>
+      </nav>
+      <button id="themeToggle" class="theme-toggle" type="button">Dark mode</button>
+    </header>
+
+    <main class="tool-shell">
+      <header class="page-heading">
+        <div>
+          <p class="eyebrow">Geotechnical site model</p>
+          <h1>3D Borehole Viewer</h1>
+          <p class="intro">
+            Import one or more Borehole Log Builder files to compare locations, layer depths and
+            geological descriptions in an interactive three-dimensional site view.
+          </p>
+        </div>
+        <div class="header-actions">
+          <label class="button" for="boreholeInput">Import boreholes</label>
+          <input id="boreholeInput" class="visually-hidden" type="file" accept=".json,application/json" multiple />
+          <button id="clearButton" class="button secondary" type="button" disabled>Clear all</button>
+        </div>
+      </header>
+
+      <p class="engineering-note">
+        Imported files stay in this browser. Boreholes are plotted at entered coordinates and ground
+        level RL values. This viewer does not connect or interpolate strata automatically; use it as
+        a factual borehole model and apply engineering judgement when correlating units.
+      </p>
+
+      <div class="viewer-layout">
+        <aside class="borehole-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Imported boreholes</h2>
+              <p id="boreholeCount">No boreholes imported</p>
+            </div>
+          </div>
+
+          <div id="importMessage" class="import-message" role="status" aria-live="polite"></div>
+          <div id="emptyList" class="empty-list">
+            <strong>Build a site model</strong>
+            <span>Import exported `.json` files from the Borehole Log Builder.</span>
+          </div>
+          <div id="boreholeList" class="borehole-list"></div>
+
+          <section class="viewer-controls" aria-labelledby="controlsHeading">
+            <h3 id="controlsHeading">View controls</h3>
+            <label>
+              Vertical exaggeration
+              <span class="range-row">
+                <input id="verticalScale" type="range" min="0.5" max="12" step="0.5" value="2" />
+                <output id="verticalScaleOutput">2.0×</output>
+              </span>
+            </label>
+            <label>
+              Borehole display width
+              <span class="range-row">
+                <input id="boreholeWidth" type="range" min="0.5" max="3" step="0.25" value="1.5" />
+                <output id="boreholeWidthOutput">1.50 m</output>
+              </span>
+            </label>
+            <label class="checkbox-label">
+              <input id="showGround" type="checkbox" checked />
+              Show ground surface
+            </label>
+            <label class="checkbox-label">
+              <input id="showLabels" type="checkbox" checked />
+              Show borehole labels
+            </label>
+            <label class="checkbox-label">
+              <input id="showUnknown" type="checkbox" checked />
+              Show undescribed intervals
+            </label>
+            <button id="resetViewButton" class="button secondary" type="button">Reset camera</button>
+          </section>
+
+          <div class="export-actions">
+            <button id="exportSceneButton" class="button secondary" type="button" disabled>
+              Export scene JSON
+            </button>
+            <button id="exportLayersButton" class="button secondary" type="button" disabled>
+              Export layer CSV
+            </button>
+          </div>
+        </aside>
+
+        <section class="scene-panel" aria-labelledby="sceneHeading">
+          <div class="scene-heading">
+            <div>
+              <p class="eyebrow">Interactive site view</p>
+              <h2 id="sceneHeading">Borehole geometry</h2>
+            </div>
+            <div id="crsStatus" class="crs-status">No coordinate reference loaded</div>
+          </div>
+          <div id="viewport" class="viewport">
+            <div id="viewportEmpty" class="viewport-empty">
+              <strong>Import borehole files to begin</strong>
+              <span>Orbit: left drag · Pan: right drag · Zoom: mouse wheel or pinch</span>
+            </div>
+          </div>
+          <div id="sceneLegend" class="scene-legend"></div>
+
+          <section id="selectionPanel" class="selection-panel" aria-live="polite">
+            <p class="empty-selection">Select a borehole in the list or click a segment in the model.</p>
+          </section>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span>Sameera Jayathunge · Geotechnical engineering</span>
+      <a href="https://sameeraphy.github.io/">Return to main site</a>
+    </footer>
+
+    <script src="../PLT/theme.js"></script>
+    <script type="importmap">
+      {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}
+    </script>
+    <script type="module" src="viewer.js"></script>
+  </body>
+</html>
