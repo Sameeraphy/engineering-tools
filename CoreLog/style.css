@@ -206,6 +206,11 @@ h3 {
   gap: 8px;
 }
 
+.location-crs-field {
+  max-width: 420px;
+  margin-top: 10px;
+}
+
 .location-input-row input {
   min-width: 0;
   flex: 1;

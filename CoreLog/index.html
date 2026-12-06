@@ -61,10 +61,25 @@
             />
             <button id="useGpsButton" class="button secondary" type="button">Use GPS</button>
           </div>
+          <label class="location-crs-field" for="projectCrs">
+            Coordinate reference
+            <select id="projectCrs">
+              <option value="mga-auto">GDA2020 / MGA automatic zone</option>
+              <option value="mga-49">GDA2020 / MGA Zone 49</option>
+              <option value="mga-50">GDA2020 / MGA Zone 50</option>
+              <option value="mga-51">GDA2020 / MGA Zone 51</option>
+              <option value="mga-52">GDA2020 / MGA Zone 52</option>
+              <option value="mga-53">GDA2020 / MGA Zone 53</option>
+              <option value="mga-54">GDA2020 / MGA Zone 54</option>
+              <option value="mga-55">GDA2020 / MGA Zone 55</option>
+              <option value="mga-56">GDA2020 / MGA Zone 56</option>
+              <option value="wgs84">WGS84 latitude / longitude (EPSG:4326)</option>
+            </select>
+          </label>
           <span class="location-hint">
-            GPS is shown in GDA2020 / MGA Zone 55 (EPSG:7855). Browser GPS is indicative, not a
-            survey-grade datum transformation; verify against survey control. Manual entries are
-            stored as entered.
+            Automatic mode chooses an MGA zone from longitude. A fixed zone can be selected for
+            project-specific reporting. Browser GPS is indicative, not a survey-grade datum
+            transformation; verify against survey control. Manual entries are stored as entered.
           </span>
         </div>
         <div class="project-actions">

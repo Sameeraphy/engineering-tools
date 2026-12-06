@@ -99,12 +99,25 @@ const SOIL_OPTIONS = {
     ],
   },
 };
-const GDA2020_MGA_ZONE_55 = "GDA2020 / MGA Zone 55";
+const CRS_OPTIONS = {
+  "mga-auto": { label: "GDA2020 / MGA automatic zone" },
+  "mga-49": { label: "GDA2020 / MGA Zone 49", zone: 49, epsg: 7849 },
+  "mga-50": { label: "GDA2020 / MGA Zone 50", zone: 50, epsg: 7850 },
+  "mga-51": { label: "GDA2020 / MGA Zone 51", zone: 51, epsg: 7851 },
+  "mga-52": { label: "GDA2020 / MGA Zone 52", zone: 52, epsg: 7852 },
+  "mga-53": { label: "GDA2020 / MGA Zone 53", zone: 53, epsg: 7853 },
+  "mga-54": { label: "GDA2020 / MGA Zone 54", zone: 54, epsg: 7854 },
+  "mga-55": { label: "GDA2020 / MGA Zone 55", zone: 55, epsg: 7855 },
+  "mga-56": { label: "GDA2020 / MGA Zone 56", zone: 56, epsg: 7856 },
+  "wgs84": { label: "WGS84 latitude / longitude", epsg: 4326 },
+};
+const LEGACY_ZONE_55_CRS = "GDA2020 / MGA Zone 55";
 
 const get = (id) => document.getElementById(id);
 const elements = {
   projectName: get("projectName"),
   projectLocation: get("projectLocation"),
+  projectCrs: get("projectCrs"),
   useGpsButton: get("useGpsButton"),
   exportPdfButton: get("exportPdfButton"),
   pdfReport: get("pdfReport"),
@@ -227,6 +240,7 @@ function createProject(name = "New borehole") {
     location: "",
     locationSource: "",
     locationCrs: "",
+    locationReference: "mga-auto",
     images: [],
     runs: [],
     coreRuns: [],
@@ -320,10 +334,10 @@ function isStoredProject(value) {
     (typeof value.location !== "undefined" && typeof value.location !== "string") ||
     (typeof value.locationSource !== "undefined" &&
       !["", "manual", "gps"].includes(value.locationSource)) ||
+    (typeof value.locationReference !== "undefined" &&
+      !Object.hasOwn(CRS_OPTIONS, value.locationReference)) ||
     (typeof value.locationCrs !== "undefined" &&
-      value.locationCrs !== "" &&
-      value.locationCrs !== GDA2020_MGA_ZONE_55) ||
-    (value.locationSource === "gps" && value.locationCrs !== GDA2020_MGA_ZONE_55) ||
+      typeof value.locationCrs !== "string") ||
     !Array.isArray(value.images) ||
     !Array.isArray(value.runs) ||
     (typeof value.coreRuns !== "undefined" && !Array.isArray(value.coreRuns)) ||
@@ -420,16 +434,28 @@ function normalizePhotoRow(run) {
 function normalizeProject(value) {
   const location = typeof value.location === "string" ? value.location.slice(0, 200) : "";
   const locationSource =
-    value.locationSource === "gps" && value.locationCrs === GDA2020_MGA_ZONE_55
+    value.locationSource === "gps"
       ? "gps"
       : location
         ? "manual"
         : "";
+  const locationReference =
+    value.locationReference === "wgs84"
+      ? "wgs84"
+      : Object.hasOwn(CRS_OPTIONS, value.locationReference)
+        ? value.locationReference
+        : value.locationCrs === LEGACY_ZONE_55_CRS
+          ? "mga-55"
+          : "mga-auto";
   return {
     ...value,
     location,
     locationSource,
-    locationCrs: locationSource === "gps" ? GDA2020_MGA_ZONE_55 : "",
+    locationCrs:
+      typeof value.locationCrs === "string"
+        ? value.locationCrs
+        : "",
+    locationReference,
     runs: value.runs.map(normalizePhotoRow),
     coreRuns: Array.isArray(value.coreRuns) ? value.coreRuns : [],
     zones: value.zones.map(normalizeZone),
@@ -506,6 +532,7 @@ async function decodedImage(image) {
 function renderAll() {
   elements.projectName.value = project.name;
   elements.projectLocation.value = project.location;
+  elements.projectCrs.value = project.locationReference || "mga-auto";
   renderPhotoList();
   renderPhotoEditor();
   renderRunList();
@@ -1618,6 +1645,7 @@ async function exportProject() {
       location: project.location,
       locationSource: project.locationSource,
       locationCrs: project.locationCrs,
+      locationReference: project.locationReference,
       images,
       runs: project.runs,
       coreRuns: project.coreRuns,
@@ -1814,8 +1842,10 @@ async function createPdfReportPage(pageIndex, pageCount, maxDepth) {
   );
   const locationText = project.location
     ? `${project.location}${
+        project.locationCrs ? ` · ${project.locationCrs}` : ""
+      }${
         project.locationSource === "gps"
-          ? ` · ${project.locationCrs} (EPSG:7855) · Indicative GPS position; not survey-grade`
+          ? " · Indicative GPS position; not survey-grade"
           : ""
       }`
     : "Borehole location not entered";
@@ -2049,6 +2079,7 @@ async function importProject(file) {
     location: typeof document.location === "string" ? document.location.slice(0, 200) : "",
     locationSource: document.locationSource,
     locationCrs: document.locationCrs,
+    locationReference: document.locationReference,
     images,
     runs: document.runs,
     coreRuns: Array.isArray(document.coreRuns) ? document.coreRuns : [],
@@ -2176,18 +2207,34 @@ function useCurrentGpsLocation() {
   navigator.geolocation.getCurrentPosition(
     ({ coords }) => {
       try {
-        const { easting, northing } = projectGpsToMgaZone55(coords.latitude, coords.longitude);
+        const reference = project.locationReference || "mga-auto";
         const format = new Intl.NumberFormat("en-AU", {
           minimumFractionDigits: 1,
           maximumFractionDigits: 1,
         });
-        project.location = `E ${format.format(easting)} m, N ${format.format(northing)} m`;
+        if (reference === "wgs84") {
+          project.location =
+            `Lat ${coords.latitude.toFixed(6)}°, ` +
+            `Lon ${coords.longitude.toFixed(6)}°`;
+          project.locationCrs = `${CRS_OPTIONS.wgs84.label} (EPSG:4326)`;
+        } else {
+          const zone = CRS_OPTIONS[reference].zone ||
+            Math.floor((coords.longitude + 180) / 6) + 1;
+          if (zone < 49 || zone > 56) {
+            throw new Error(
+              "Automatic MGA capture supports Australian MGA Zones 49–56. Select WGS84 latitude / longitude for locations outside this coverage.",
+            );
+          }
+          const { easting, northing } = projectGpsToMga(coords.latitude, coords.longitude, zone);
+          project.location = `E ${format.format(easting)} m, N ${format.format(northing)} m`;
+          project.locationCrs =
+            `GDA2020 / MGA Zone ${zone} (EPSG:${7800 + zone})`;
+        }
         project.locationSource = "gps";
-        project.locationCrs = GDA2020_MGA_ZONE_55;
         elements.projectLocation.value = project.location;
         elements.useGpsButton.disabled = false;
         queueSave();
-        announce(`${GDA2020_MGA_ZONE_55} coordinates added. Saving locally…`);
+        announce(`${project.locationCrs} coordinates added. Saving locally…`);
       } catch (error) {
         elements.useGpsButton.disabled = false;
         announce(error.message, "error");
@@ -2206,17 +2253,23 @@ function useCurrentGpsLocation() {
   );
 }
 
-function projectGpsToMgaZone55(latitude, longitude) {
+function projectGpsToMga(latitude, longitude, zone) {
   if (
     !Number.isFinite(latitude) ||
     !Number.isFinite(longitude) ||
     latitude < -80 ||
-    latitude >= 0 ||
-    longitude < 144 ||
-    longitude >= 150
+    latitude >= 0
   ) {
     throw new Error(
-      "GPS capture is supported only in the Southern Hemisphere part of MGA Zone 55 (144°E–150°E).",
+      "Automatic GPS capture currently supports Southern Hemisphere MGA coordinates. Select WGS84 latitude / longitude for Northern Hemisphere positions.",
+    );
+  }
+  const centralMeridianDegrees = -183 + zone * 6;
+  const zoneWest = centralMeridianDegrees - 3;
+  const zoneEast = centralMeridianDegrees + 3;
+  if (longitude < zoneWest || longitude >= zoneEast) {
+    throw new Error(
+      `The GPS longitude is outside MGA Zone ${zone} (${zoneWest}°E to ${zoneEast}°E). Choose automatic MGA zone or another CRS.`,
     );
   }
 
@@ -2229,7 +2282,7 @@ function projectGpsToMgaZone55(latitude, longitude) {
   const radians = Math.PI / 180;
   const latitudeRadians = latitude * radians;
   const longitudeRadians = longitude * radians;
-  const centralMeridian = 147 * radians;
+  const centralMeridian = centralMeridianDegrees * radians;
   const sinLatitude = Math.sin(latitudeRadians);
   const cosLatitude = Math.cos(latitudeRadians);
   const tanLatitude = Math.tan(latitudeRadians);
@@ -2272,8 +2325,17 @@ elements.projectName.addEventListener("input", () => {
 elements.projectLocation.addEventListener("input", () => {
   project.location = elements.projectLocation.value.slice(0, 200);
   project.locationSource = project.location ? "manual" : "";
-  project.locationCrs = "";
+  project.locationCrs = CRS_OPTIONS[project.locationReference].label;
   queueSave();
+});
+elements.projectCrs.addEventListener("change", () => {
+  project.locationReference = elements.projectCrs.value;
+  project.locationCrs = CRS_OPTIONS[project.locationReference].label;
+  queueSave();
+  announce(
+    `${project.locationCrs} selected. GPS capture will use this reference.`,
+    "success",
+  );
 });
 elements.useGpsButton.addEventListener("click", useCurrentGpsLocation);
 elements.exportPdfButton.addEventListener("click", () => {
