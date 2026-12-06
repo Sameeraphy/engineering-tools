@@ -48,6 +48,57 @@ const ZONE_SELECT_OPTIONS = {
     "Extremely Altered",
   ],
 };
+const SOIL_DETAIL_FIELDS = [
+  "soilTextureGroup",
+  "soilPrimaryComponent",
+  "soilSecondaryComponent",
+  "soilMinorComponent",
+  "soilOrganicContent",
+  "soilCarbonateContent",
+  "soilPlasticity",
+  "soilParticleCharacteristics",
+  "soilParticleShape",
+  "soilColour",
+  "soilClassification",
+  "soilMoistureCondition",
+  "soilStrengthType",
+  "soilConsistency",
+  "soilRelativeDensity",
+  "soilCementation",
+  "soilZoning",
+  "soilDefects",
+  "soilMixed",
+  "soilOrigin",
+  "soilNote",
+];
+const SOIL_OPTIONS = {
+  coarse: {
+    primary: ["GRAVEL", "SAND"],
+    secondary: {
+      GRAVEL: ["Silty", "Clayey", "Sandy"],
+      SAND: ["Silty", "Clayey", "Gravelly"],
+    },
+    minor: {
+      GRAVEL: ["With clay", "With silt", "With sand", "Trace clay", "Trace silt", "Trace sand"],
+      SAND: ["With clay", "With silt", "With gravel", "Trace clay", "Trace silt", "Trace gravel"],
+    },
+    classification: ["GW", "GP", "GM", "GC", "SW", "SP", "SM", "SC"],
+    moisture: ["Dry (D)", "Moist (M)", "Wet (W)"],
+  },
+  fine: {
+    primary: ["SILT", "CLAY"],
+    secondary: ["Sandy", "Gravelly"],
+    minor: ["With sand", "With gravel", "Trace sand", "Trace gravel"],
+    classification: ["ML", "CL", "CI", "OL", "MH", "CH", "OH", "Pt"],
+    moisture: [
+      "Moist, dry of plastic limit (w < PL)",
+      "Moist, near plastic limit (w ≈ PL)",
+      "Moist, wet of plastic limit (w > PL)",
+      "Wet, near liquid limit (w ≈ LL)",
+      "Wet, wet of liquid limit (w > LL)",
+    ],
+  },
+};
 const GDA2020_MGA_ZONE_55 = "GDA2020 / MGA Zone 55";
 
 const get = (id) => document.getElementById(id);
@@ -117,6 +168,9 @@ const elements = {
   zoneFormHeading: get("zoneFormHeading"),
   zoneTopDepth: get("zoneTopDepth"),
   zoneBottomDepth: get("zoneBottomDepth"),
+  layerType: get("layerType"),
+  rockDetails: get("rockDetails"),
+  soilDetails: get("soilDetails"),
   rockName: get("rockName"),
   zoneFields: {
     grainSizeAndType: get("grainSizeAndType"),
@@ -133,6 +187,12 @@ const elements = {
     geologicalStructure: get("geologicalStructure"),
     note: get("zoneNote"),
   },
+  soilFields: Object.fromEntries(SOIL_DETAIL_FIELDS.map((id) => [id, get(id)])),
+  soilPlasticityField: get("soilPlasticityField"),
+  coarseParticleFields: get("coarseParticleFields"),
+  soilStrengthTypeField: get("soilStrengthTypeField"),
+  soilConsistencyField: get("soilConsistencyField"),
+  soilRelativeDensityField: get("soilRelativeDensityField"),
   zoneValidation: get("zoneValidation"),
   cancelZoneButton: get("cancelZoneButton"),
   deleteZoneButton: get("deleteZoneButton"),
@@ -320,7 +380,11 @@ function isStoredProject(value) {
         zone &&
         typeof zone.id === "string" &&
         typeof zone.rockName === "string" &&
+        (typeof zone.layerType === "undefined" || ["rock", "soil"].includes(zone.layerType)) &&
         typeof zone.note === "string" &&
+        SOIL_DETAIL_FIELDS.every(
+          (field) => typeof zone[field] === "undefined" || typeof zone[field] === "string",
+        ) &&
         ZONE_DETAIL_FIELDS.every(
           (field) => typeof zone[field] === "undefined" || typeof zone[field] === "string",
         ) &&
@@ -336,7 +400,14 @@ function isStoredProject(value) {
 }
 
 function normalizeZone(zone) {
-  return zone && typeof zone === "object" ? { ...EMPTY_ZONE_DETAILS, ...zone } : zone;
+  return zone && typeof zone === "object"
+    ? {
+        ...EMPTY_ZONE_DETAILS,
+        ...Object.fromEntries(SOIL_DETAIL_FIELDS.map((field) => [field, ""])),
+        layerType: "rock",
+        ...zone,
+      }
+    : zone;
 }
 
 function normalizePhotoRow(run) {
@@ -702,7 +773,7 @@ function renderZoneList() {
     select.className = "zone-select";
     select.type = "button";
     const name = document.createElement("strong");
-    name.textContent = zone.rockName;
+    name.textContent = zoneDisplayName(zone);
     const details = document.createElement("span");
     details.textContent = `${zone.topDepth.toFixed(2)}–${zone.bottomDepth.toFixed(2)} m`;
     select.append(name, details);
@@ -733,6 +804,92 @@ function setActivePanel(panelName) {
   elements.parametersPanel.hidden = !showParameters;
 }
 
+function setSelectOptions(select, options, placeholder = true) {
+  const current = select.value;
+  select.replaceChildren();
+  if (placeholder) {
+    const empty = document.createElement("option");
+    empty.value = "";
+    empty.textContent = "";
+    select.append(empty);
+  }
+  options.forEach((value) => {
+    const option = document.createElement("option");
+    option.textContent = value;
+    option.value = value;
+    select.append(option);
+  });
+  if (options.includes(current)) select.value = current;
+}
+
+function updateSoilOptions() {
+  if (!SOIL_OPTIONS[elements.soilFields.soilTextureGroup.value]) {
+    elements.soilFields.soilTextureGroup.value = "coarse";
+  }
+  const group = SOIL_OPTIONS[elements.soilFields.soilTextureGroup.value] || SOIL_OPTIONS.coarse;
+  const primaryField = elements.soilFields.soilPrimaryComponent;
+  setSelectOptions(primaryField, group.primary);
+  if (!group.primary.includes(primaryField.value)) primaryField.value = group.primary[0];
+
+  const primary = primaryField.value;
+  setSelectOptions(
+    elements.soilFields.soilSecondaryComponent,
+    Array.isArray(group.secondary) ? group.secondary : group.secondary[primary],
+  );
+  const secondary = elements.soilFields.soilSecondaryComponent.value;
+  const minorOptions = Array.isArray(group.minor) ? group.minor : group.minor[primary];
+  const excludedBySecondary =
+    secondary === "Sandy"
+      ? ["With sand", "Trace sand"]
+      : secondary === "Gravelly"
+        ? ["With gravel", "Trace gravel"]
+        : [];
+  setSelectOptions(
+    elements.soilFields.soilMinorComponent,
+    minorOptions.filter((option) => !excludedBySecondary.includes(option)),
+  );
+  setSelectOptions(elements.soilFields.soilClassification, group.classification);
+  setSelectOptions(elements.soilFields.soilMoistureCondition, group.moisture);
+
+  const isCoarse = elements.soilFields.soilTextureGroup.value === "coarse";
+  elements.soilPlasticityField.hidden = isCoarse;
+  elements.coarseParticleFields.hidden = !isCoarse;
+  elements.soilStrengthTypeField.hidden = !isCoarse;
+  elements.soilConsistencyField.hidden =
+    isCoarse && elements.soilFields.soilStrengthType.value !== "cohesive";
+  elements.soilRelativeDensityField.hidden =
+    !isCoarse || elements.soilFields.soilStrengthType.value !== "non-cohesive";
+
+  if (!isCoarse) {
+    elements.soilFields.soilStrengthType.value = "cohesive";
+    elements.soilFields.soilParticleCharacteristics.value = "";
+    elements.soilFields.soilParticleShape.value = "";
+    elements.soilFields.soilRelativeDensity.value = "";
+  } else {
+    elements.soilFields.soilPlasticity.value = "";
+    if (elements.soilFields.soilStrengthType.value === "cohesive") {
+      elements.soilFields.soilRelativeDensity.value = "";
+    } else {
+      elements.soilFields.soilConsistency.value = "";
+    }
+  }
+}
+
+function updateLayerMode() {
+  const isSoil = elements.layerType.value === "soil";
+  elements.rockDetails.hidden = isSoil;
+  elements.soilDetails.hidden = !isSoil;
+  elements.rockName.required = !isSoil;
+  if (isSoil) updateSoilOptions();
+}
+
+function zoneDisplayName(zone) {
+  if (zone.layerType !== "soil") return zone.rockName || "Unnamed layer";
+  return [zone.soilPrimaryComponent, zone.soilClassification]
+    .filter(Boolean)
+    .join(" · ") || "Soil layer";
+}
+
 function renderZoneForm() {
   const zone = draftZone || project.zones.find((entry) => entry.id === selectedZoneId);
   elements.zoneFormContainer.hidden = !zone;
@@ -742,10 +899,15 @@ function renderZoneForm() {
   elements.zoneFormHeading.textContent = draftZone ? "Describe new layer" : "Edit layer";
   elements.zoneTopDepth.value = zone.topDepth.toFixed(2);
   elements.zoneBottomDepth.value = zone.bottomDepth.toFixed(2);
+  elements.layerType.value = zone.layerType || "rock";
   elements.rockName.value = zone.rockName || "";
   for (const [field, input] of Object.entries(elements.zoneFields)) {
     input.value = zone[field] || "";
   }
+  for (const [field, input] of Object.entries(elements.soilFields)) {
+    input.value = zone[field] || "";
+  }
+  updateLayerMode();
   elements.deleteZoneButton.hidden = Boolean(draftZone);
   elements.zoneValidation.textContent = "";
   delete elements.zoneValidation.dataset.kind;
@@ -763,10 +925,10 @@ function renderZoneBlocks() {
     block.style.top = `${zone.topDepth * pixelsPerMetre}px`;
     block.style.height = `${Math.max(4, (zone.bottomDepth - zone.topDepth) * pixelsPerMetre)}px`;
     block.style.setProperty("--zone-color", ZONE_COLOURS[index % ZONE_COLOURS.length]);
-    block.textContent = zone.rockName || "New layer";
+    block.textContent = draft ? "New layer" : zoneDisplayName(zone);
     block.setAttribute(
       "aria-label",
-      `${zone.rockName || "New layer"}, ${zone.topDepth.toFixed(2)} to ${zone.bottomDepth.toFixed(2)} metres`,
+      `${draft ? "New layer" : zoneDisplayName(zone)}, ${zone.topDepth.toFixed(2)} to ${zone.bottomDepth.toFixed(2)} metres`,
     );
     if (draft) {
       block.classList.add("is-draft");
@@ -1260,9 +1422,13 @@ function saveZone(event) {
   event.preventDefault();
   const topDepth = Number(elements.zoneTopDepth.value);
   const bottomDepth = Number(elements.zoneBottomDepth.value);
+  const layerType = elements.layerType.value;
   const rockName = elements.rockName.value.trim();
   const details = Object.fromEntries(
     Object.entries(elements.zoneFields).map(([field, input]) => [field, input.value.trim()]),
+  );
+  const soilDetails = Object.fromEntries(
+    Object.entries(elements.soilFields).map(([field, input]) => [field, input.value.trim()]),
   );
   const original = project.zones.find((zone) => zone.id === selectedZoneId);
 
@@ -1270,8 +1436,15 @@ function saveZone(event) {
     showZoneError(`Enter a valid interval between 0 and ${MAX_DEPTH} m; bottom must be at least 0.05 m deeper.`);
     return;
   }
-  if (!rockName) {
+  if (layerType === "rock" && !rockName) {
     showZoneError("Enter a rock name for this layer.");
+    return;
+  }
+  if (
+    layerType === "soil" &&
+    (!soilDetails.soilPrimaryComponent || !soilDetails.soilClassification)
+  ) {
+    showZoneError("Select the soil primary component and soil classification.");
     return;
   }
 
@@ -1279,8 +1452,10 @@ function saveZone(event) {
     id: draftZone?.id || original?.id || createId(),
     topDepth,
     bottomDepth,
-    rockName,
+    layerType,
+    rockName: layerType === "rock" ? rockName : "",
     ...details,
+    ...soilDetails,
   };
   if (overlaps(candidate, project.zones, candidate.id)) {
     showZoneError("This layer overlaps another logged layer. Adjust the depth contacts first.");
@@ -1313,7 +1488,7 @@ function cancelZoneEdit() {
 
 function deleteSelectedZone() {
   const zone = project.zones.find((entry) => entry.id === selectedZoneId);
-  if (!zone || !window.confirm(`Delete the ${zone.rockName} layer?`)) return;
+  if (!zone || !window.confirm(`Delete the ${zoneDisplayName(zone)} layer?`)) return;
   project.zones = project.zones.filter((entry) => entry.id !== zone.id);
   selectedZoneId = null;
   renderAll();
@@ -1366,11 +1541,18 @@ function finishZoneSelection(start, end) {
     announce("Drag a longer interval to create a layer at least 0.05 m thick.", "error");
     return;
   }
-  draftZone = { id: createId(), topDepth, bottomDepth, rockName: "", note: "" };
+  draftZone = {
+    id: createId(),
+    topDepth,
+    bottomDepth,
+    layerType: "rock",
+    rockName: "",
+    note: "",
+  };
   selectedZoneId = null;
   setZoneDrawing(false);
   renderZoneDraft();
-  elements.rockName.focus();
+  elements.layerType.focus();
 }
 
 function clearObjectUrls() {
@@ -1469,7 +1651,7 @@ function renderReportLayerDetails(container, zone, layerNumber) {
   const heading = document.createElement("div");
   heading.className = "pdf-layer-heading";
   appendReportText(heading, "span", String(layerNumber + 1).padStart(2, "0"), "pdf-layer-number");
-  appendReportText(heading, "h4", zone.rockName || "Unnamed layer");
+  appendReportText(heading, "h4", zoneDisplayName(zone));
   card.append(heading);
   appendReportText(
     card,
@@ -1477,7 +1659,7 @@ function renderReportLayerDetails(container, zone, layerNumber) {
     `${zone.topDepth.toFixed(2)}–${zone.bottomDepth.toFixed(2)} m`,
     "pdf-layer-depth",
   );
-  const fields = [
+  const rockFields = [
     ["Grain size and type", "grainSizeAndType"],
     ["Colour", "colour"],
     ["Texture and fabric", "textureFabric"],
@@ -1492,12 +1674,42 @@ function renderReportLayerDetails(container, zone, layerNumber) {
     ["Geological structure", "geologicalStructure"],
     ["Additional note", "note"],
   ];
+  const soilFields = [
+    ["Soil texture", "soilTextureGroup"],
+    ["Primary component", "soilPrimaryComponent"],
+    ["Secondary component", "soilSecondaryComponent"],
+    ["Minor component", "soilMinorComponent"],
+    ["Organic content", "soilOrganicContent"],
+    ["Carbonate content", "soilCarbonateContent"],
+    ["Plasticity", "soilPlasticity"],
+    ["Particle characteristics", "soilParticleCharacteristics"],
+    ["Particle shape", "soilParticleShape"],
+    ["Colour", "soilColour"],
+    ["Soil classification", "soilClassification"],
+    ["Moisture condition", "soilMoistureCondition"],
+    ["Strength behaviour", "soilStrengthType"],
+    ["Consistency", "soilConsistency"],
+    ["Relative density", "soilRelativeDensity"],
+    ["Cementation", "soilCementation"],
+    ["Zoning", "soilZoning"],
+    ["Defects", "soilDefects"],
+    ["Mixed soils", "soilMixed"],
+    ["Soil origin", "soilOrigin"],
+    ["Additional note", "soilNote"],
+  ];
+  const fields = zone.layerType === "soil" ? soilFields : rockFields;
   const details = document.createElement("dl");
   details.className = "pdf-layer-details";
   for (const [label, field] of fields) {
     if (!zone[field]) continue;
+    let displayValue = zone[field];
+    if (field === "soilTextureGroup") {
+      displayValue = zone[field] === "coarse" ? "Coarse grained soil" : "Fine grained soil";
+    } else if (field === "soilStrengthType") {
+      displayValue = zone[field] === "cohesive" ? "Cohesive soil" : "Non-cohesive soil";
+    }
     appendReportText(details, "dt", label);
-    appendReportText(details, "dd", zone[field]);
+    appendReportText(details, "dd", displayValue);
   }
   if (details.childElementCount > 0) card.append(details);
   container.append(card);
@@ -2113,6 +2325,11 @@ elements.parametersTab.addEventListener("click", () => setActivePanel("parameter
 elements.zoneForm.addEventListener("submit", saveZone);
 elements.cancelZoneButton.addEventListener("click", cancelZoneEdit);
 elements.deleteZoneButton.addEventListener("click", deleteSelectedZone);
+elements.layerType.addEventListener("change", updateLayerMode);
+elements.soilFields.soilTextureGroup.addEventListener("change", updateSoilOptions);
+elements.soilFields.soilPrimaryComponent.addEventListener("change", updateSoilOptions);
+elements.soilFields.soilSecondaryComponent.addEventListener("change", updateSoilOptions);
+elements.soilFields.soilStrengthType.addEventListener("change", updateSoilOptions);
 elements.newCoreRunButton.addEventListener("click", () => openCoreRunForm());
 elements.coreRunForm.addEventListener("submit", saveCoreRun);
 elements.cancelCoreRunButton.addEventListener("click", cancelCoreRunEdit);

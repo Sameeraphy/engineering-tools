@@ -272,6 +272,14 @@
                   </label>
                 </div>
                 <label>
+                  Material type
+                  <select id="layerType">
+                    <option value="rock">Rock</option>
+                    <option value="soil">Soil</option>
+                  </select>
+                </label>
+                <div id="rockDetails">
+                <label>
                   Rock name
                   <input
                     id="rockName"
@@ -420,6 +428,206 @@
                   Additional note
                   <textarea id="zoneNote" rows="3" maxlength="1000" placeholder="Add observations or reminders"></textarea>
                 </label>
+                </div>
+
+                <div id="soilDetails" hidden>
+                  <fieldset class="soil-group">
+                    <legend>Composition of soil</legend>
+                    <div class="form-pair">
+                      <label>
+                        Soil texture
+                        <select id="soilTextureGroup">
+                          <option value="coarse">Coarse grained soil</option>
+                          <option value="fine">Fine grained soil</option>
+                        </select>
+                      </label>
+                      <label>
+                        Primary component
+                        <select id="soilPrimaryComponent"></select>
+                      </label>
+                    </div>
+                    <div class="form-pair">
+                      <label>
+                        Secondary component
+                        <select id="soilSecondaryComponent"></select>
+                      </label>
+                      <label>
+                        Minor component
+                        <select id="soilMinorComponent"></select>
+                      </label>
+                    </div>
+                    <div class="form-pair">
+                      <label>
+                        Organic content
+                        <select id="soilOrganicContent">
+                          <option value=""></option>
+                          <option>Inorganic soil</option>
+                          <option>Organic soil</option>
+                          <option>Peat</option>
+                        </select>
+                      </label>
+                      <label>
+                        Carbonate content
+                        <select id="soilCarbonateContent">
+                          <option value=""></option>
+                          <option>Non-calcareous</option>
+                          <option>Calcareous</option>
+                          <option>Carbonate</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label id="soilPlasticityField">
+                      Plasticity
+                      <select id="soilPlasticity">
+                        <option value=""></option>
+                        <option>Non-plastic</option>
+                        <option>Low plasticity</option>
+                        <option>Medium plasticity</option>
+                        <option>High plasticity</option>
+                      </select>
+                    </label>
+                    <div id="coarseParticleFields" class="form-pair">
+                      <label>
+                        Particle characteristics
+                        <select id="soilParticleCharacteristics">
+                          <option value=""></option>
+                          <option>Well graded</option>
+                          <option>Poorly graded</option>
+                          <option>Gap graded</option>
+                          <option>Uniform</option>
+                        </select>
+                      </label>
+                      <label>
+                        Particle shape
+                        <select id="soilParticleShape">
+                          <option value=""></option>
+                          <option>Rounded</option>
+                          <option>Sub-rounded</option>
+                          <option>Sub-angular</option>
+                          <option>Angular</option>
+                          <option>Flaky</option>
+                          <option>Platy</option>
+                          <option>Elongated</option>
+                        </select>
+                      </label>
+                    </div>
+                  </fieldset>
+
+                  <fieldset class="soil-group">
+                    <legend>Soil colour</legend>
+                    <label>
+                      Colour
+                      <input id="soilColour" type="text" maxlength="100" />
+                    </label>
+                  </fieldset>
+
+                  <fieldset class="soil-group">
+                    <legend>Soil classification</legend>
+                    <select id="soilClassification" aria-label="Soil classification"></select>
+                  </fieldset>
+
+                  <fieldset class="soil-group">
+                    <legend>Condition of soil</legend>
+                    <label>
+                      Moisture condition
+                      <select id="soilMoistureCondition"></select>
+                    </label>
+                    <label id="soilStrengthTypeField">
+                      Strength behaviour
+                      <select id="soilStrengthType">
+                        <option value="cohesive">Cohesive soil</option>
+                        <option value="non-cohesive">Non-cohesive soil</option>
+                      </select>
+                    </label>
+                    <label id="soilConsistencyField">
+                      Consistency
+                      <select id="soilConsistency">
+                        <option value=""></option>
+                        <option>Very Soft (VS)</option>
+                        <option>Soft (S)</option>
+                        <option>Firm (F)</option>
+                        <option>Stiff (St)</option>
+                        <option>Very Stiff (VSt)</option>
+                        <option>Hard (H)</option>
+                        <option>Friable (Fr)</option>
+                      </select>
+                    </label>
+                    <label id="soilRelativeDensityField">
+                      Relative density
+                      <select id="soilRelativeDensity">
+                        <option value=""></option>
+                        <option>Very Loose (VL)</option>
+                        <option>Loose (L)</option>
+                        <option>Medium Dense (MD)</option>
+                        <option>Dense (D)</option>
+                        <option>Very Dense (VD)</option>
+                      </select>
+                    </label>
+                    <label>
+                      Cementation
+                      <select id="soilCementation">
+                        <option value=""></option>
+                        <option>Weakly cemented</option>
+                        <option>Moderately cemented</option>
+                      </select>
+                    </label>
+                  </fieldset>
+
+                  <fieldset class="soil-group">
+                    <legend>Mass properties of soil</legend>
+                    <label>
+                      Zoning
+                      <select id="soilZoning">
+                        <option value=""></option>
+                        <option>Layer</option>
+                        <option>Lens</option>
+                        <option>Pocket</option>
+                      </select>
+                    </label>
+                    <label>
+                      Defects
+                      <select id="soilDefects">
+                        <option value=""></option>
+                        <option>Parting</option>
+                        <option>Fissure</option>
+                        <option>Sheared seam</option>
+                        <option>Sheared surface</option>
+                        <option>Softened zone</option>
+                        <option>Tube</option>
+                        <option>Tube cast</option>
+                        <option>Infilled seam</option>
+                      </select>
+                    </label>
+                    <label>
+                      Mixed soils
+                      <select id="soilMixed">
+                        <option value=""></option>
+                        <option>Intermixed</option>
+                      </select>
+                    </label>
+                  </fieldset>
+
+                  <fieldset class="soil-group">
+                    <legend>Soil origin</legend>
+                    <select id="soilOrigin" aria-label="Soil origin">
+                      <option value=""></option>
+                      <option>Residual soil</option>
+                      <option>Extremely weathered material</option>
+                      <option>Alluvial soil</option>
+                      <option>Estuarine soil</option>
+                      <option>Marine soil</option>
+                      <option>Lacustrine soil</option>
+                      <option>Aeolian soil</option>
+                      <option>Colluvial soil</option>
+                      <option>TOPSOIL</option>
+                      <option>FILL</option>
+                    </select>
+                  </fieldset>
+                  <label>
+                    Additional note
+                    <textarea id="soilNote" rows="3" maxlength="1000"></textarea>
+                  </label>
+                </div>
                 <p id="zoneValidation" class="form-message" role="status" aria-live="polite"></p>
                 <div class="form-actions">
                   <button class="button" type="submit">Save layer</button>

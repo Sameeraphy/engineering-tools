@@ -24,7 +24,9 @@ AS 1289.3.6.1.
 The browser-only Core Log Builder is in [`CoreLog/`](./CoreLog/). It lets users add core-box
 photos, mark individual tray rows, assign measured-depth intervals and image direction, then
 create zones with rock name, grain size, colour, texture, moisture, strength, weathering,
-alteration, defects, stratigraphic unit, geological structure, and other notes. Borehole location
+alteration, defects, stratigraphic unit, geological structure, and other notes. Layers can be
+recorded as rock or soil; soil layers include grouped composition, colour, classification,
+condition, mass-property, and origin fields with contextual dropdowns. Borehole location
 can be entered manually or filled from browser GPS. Projects autosave in the current browser and
 can be exported or imported as JSON. Uploaded photos and locations are not sent to a server.
 GPS capture is projected to GDA2020 / MGA Zone 55 (EPSG:7855) for indicative location only; browser

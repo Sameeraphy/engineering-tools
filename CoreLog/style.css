@@ -751,6 +751,34 @@ h3 {
   margin: 0;
 }
 
+.soil-group {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-bg);
+}
+
+.soil-group legend {
+  padding: 0 5px;
+  color: var(--text);
+  font-size: .9rem;
+  font-weight: 700;
+}
+
+#rockDetails,
+#soilDetails {
+  display: grid;
+  gap: 13px;
+}
+
+#rockDetails[hidden],
+#soilDetails[hidden] {
+  display: none;
+}
+
 .edit-form input,
 .edit-form select,
 .edit-form textarea,
