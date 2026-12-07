@@ -87,7 +87,10 @@ const SOIL_OPTIONS = {
   },
   fine: {
     primary: ["SILT", "CLAY"],
-    secondary: ["Sandy", "Gravelly"],
+    secondary: {
+      SILT: ["Clayey", "Sandy", "Gravelly"],
+      CLAY: ["Silty", "Sandy", "Gravelly"],
+    },
     minor: ["With sand", "With gravel", "Trace sand", "Trace gravel"],
     classification: ["ML", "CL", "CI", "OL", "MH", "CH", "OH", "Pt"],
     moisture: [
