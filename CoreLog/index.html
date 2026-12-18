@@ -39,74 +39,26 @@
       <header class="page-heading">
         <p class="eyebrow">Geotechnical engineering</p>
         <h1>Borehole Log Builder</h1>
-        <p class="intro">
-          Turn core-box photos into a depth-scaled vertical log. Mark tray rows, set their depth
-          intervals, then select and describe geological zones.
-        </p>
       </header>
 
       <section class="project-toolbar panel" aria-label="Borehole controls">
-        <label class="project-name-field" for="projectName">
-          <span>Borehole</span>
-          <input id="projectName" type="text" maxlength="100" value="New borehole" />
-        </label>
-        <div class="project-location-field">
-          <label for="projectLocation">Borehole location</label>
-          <div class="location-input-row">
-            <input
-              id="projectLocation"
-              type="text"
-              maxlength="200"
-              placeholder="Enter a location or latitude, longitude"
-            />
-            <button id="useGpsButton" class="button secondary" type="button">Use GPS</button>
-          </div>
-          <label class="location-crs-field" for="projectCrs">
-            Coordinate reference
-            <select id="projectCrs">
-              <option value="mga-auto">GDA2020 / MGA automatic zone</option>
-              <option value="mga-49">GDA2020 / MGA Zone 49</option>
-              <option value="mga-50">GDA2020 / MGA Zone 50</option>
-              <option value="mga-51">GDA2020 / MGA Zone 51</option>
-              <option value="mga-52">GDA2020 / MGA Zone 52</option>
-              <option value="mga-53">GDA2020 / MGA Zone 53</option>
-              <option value="mga-54">GDA2020 / MGA Zone 54</option>
-              <option value="mga-55">GDA2020 / MGA Zone 55</option>
-              <option value="mga-56">GDA2020 / MGA Zone 56</option>
-              <option value="wgs84">WGS84 latitude / longitude (EPSG:4326)</option>
-            </select>
-          </label>
-          <div class="form-pair location-elevation-row">
-            <label for="groundLevelRl">
-              Ground level RL (m)
-              <input id="groundLevelRl" type="number" step="0.01" value="0" />
-            </label>
-            <label for="elevationDatum">
-              Elevation datum
-              <input
-                id="elevationDatum"
-                type="text"
-                maxlength="60"
-                placeholder="e.g. AHD or local datum"
-              />
-            </label>
-          </div>
-          <span class="location-hint">
-            Automatic mode chooses an MGA zone from longitude. A fixed zone can be selected for
-            project-specific reporting. Browser GPS is indicative, not a survey-grade datum
-            transformation; verify against survey control. Manual entries are stored as entered.
-          </span>
+        <div class="toolbar-title">
+          <span class="eyebrow">Borehole file</span>
         </div>
         <div class="project-actions">
-          <button id="newProjectButton" class="button secondary" type="button">New borehole</button>
-          <button id="exportProjectButton" class="button secondary" type="button">
-            Export borehole
-          </button>
-          <button id="exportPdfButton" class="button secondary" type="button">Export PDF</button>
+          <button id="newProjectButton" class="button" type="button">New borehole</button>
           <label class="button secondary file-button" for="importProjectInput">
             Import borehole
           </label>
-          <input id="importProjectInput" class="visually-hidden" type="file" accept=".json,application/json" />
+          <button id="exportProjectButton" class="button secondary" type="button">
+            Export borehole
+          </button>
+          <input
+            id="importProjectInput"
+            class="visually-hidden"
+            type="file"
+            accept=".bhlog,.json,application/json"
+          />
         </div>
         <p id="projectStatus" class="project-status" role="status" aria-live="polite">
           Loading this browser's saved project…
@@ -115,9 +67,121 @@
 
       <p class="privacy-note">
         Photos, logs, and location stay in this browser. Export a borehole file to back it up or move
-        it to another device. Export PDF opens the print dialog; choose “Save as PDF” for a report
-        with the vertical log, TCR/RQD results, and entered layer details.
+        it to another device.
       </p>
+
+      <section class="workflow-shell panel" aria-label="Borehole workflow">
+        <div class="workflow-toolbar">
+          <div class="workflow-view-tabs" role="tablist" aria-label="Borehole views">
+            <div
+              id="detailsViewTab"
+              class="panel-tab section-tab is-active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="detailsView"
+            >
+              <select id="workflowSection" aria-label="Borehole section">
+                <option value="details">Borehole details</option>
+                <option value="drilling">Drilling and investigation details</option>
+                <option value="zones">Layer details</option>
+                <option value="groundwater">Groundwater information</option>
+                <option value="parameters">Samples and in-situ testing</option>
+                <option value="images">Core tray photos</option>
+              </select>
+            </div>
+            <button
+              id="logViewTab"
+              class="panel-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="logView"
+            >Vertical core log</button>
+          </div>
+        </div>
+
+        <div id="detailsView" class="workflow-view" role="tabpanel" aria-labelledby="detailsViewTab">
+          <section id="boreholeDetailsPanel" class="workflow-section" data-section="details">
+            <div class="section-heading">
+              <div>
+                <h2>Borehole details</h2>
+                <p class="helper-text">Record the project, location, drilling, and sign-off details.</p>
+              </div>
+              <button id="generateQrButton" class="button secondary" type="button">Generate QR</button>
+            </div>
+            <div class="details-grid">
+              <label>Project name<input id="projectName" type="text" maxlength="100" value="New borehole" /></label>
+              <label>Project number<input id="projectNumber" type="text" maxlength="100" /></label>
+              <label>Borehole ID<input id="boreholeId" type="text" maxlength="100" /></label>
+              <label class="span-two">
+                Location
+                <span class="location-input-row">
+                  <input id="projectLocation" type="text" maxlength="200" placeholder="Enter a location or latitude, longitude" />
+                  <button id="useGpsButton" class="button secondary" type="button">Use device location</button>
+                </span>
+              </label>
+              <label>
+                Coordinate system
+                <select id="projectCrs">
+                  <option value="mga-auto">GDA2020 / MGA automatic zone</option>
+                  <option value="mga-49">GDA2020 / MGA Zone 49</option>
+                  <option value="mga-50">GDA2020 / MGA Zone 50</option>
+                  <option value="mga-51">GDA2020 / MGA Zone 51</option>
+                  <option value="mga-52">GDA2020 / MGA Zone 52</option>
+                  <option value="mga-53">GDA2020 / MGA Zone 53</option>
+                  <option value="mga-54">GDA2020 / MGA Zone 54</option>
+                  <option value="mga-55">GDA2020 / MGA Zone 55</option>
+                  <option value="mga-56">GDA2020 / MGA Zone 56</option>
+                  <option value="wgs84">WGS84 latitude / longitude (EPSG:4326)</option>
+                </select>
+              </label>
+              <label>Ground RL (m)<input id="groundLevelRl" type="number" step="0.01" value="0" /></label>
+              <label>Elevation datum<input id="elevationDatum" type="text" maxlength="60" placeholder="e.g. AHD or local datum" /></label>
+              <label>Drilling start time<input id="drillingStartTime" type="datetime-local" /></label>
+              <label>Drilling completion date<input id="drillingCompletionDate" type="date" /></label>
+              <label>Drilling contractor<input id="drillingContractor" type="text" maxlength="150" /></label>
+              <label>Driller<input id="driller" type="text" maxlength="150" /></label>
+              <label>Logged by<input id="loggedBy" type="text" maxlength="150" /></label>
+              <label>Checked by<input id="checkedBy" type="text" maxlength="150" /></label>
+              <label>Borehole diameter (mm)<input id="boreholeDiameter" type="number" min="0" step="1" /></label>
+              <label>Inclination (degrees)<input id="inclination" type="number" min="0" max="90" step="0.1" /></label>
+              <label>Final depth (m)<input id="finalDepth" type="number" min="0" max="500" step="0.01" /></label>
+              <label class="span-two">Termination reason<textarea id="terminationReason" rows="2" maxlength="500"></textarea></label>
+            </div>
+            <p class="location-hint">
+              Device location is indicative, not a survey-grade coordinate transformation. Verify it
+              against project survey control before reporting.
+            </p>
+            <div id="qrResult" class="qr-result" hidden>
+              <img id="boreholeQr" alt="QR code containing the borehole details" />
+              <div>
+                <strong id="qrBoreholeLabel">Borehole identity QR</strong>
+                <p id="qrStatus" class="fine-print" aria-live="polite"></p>
+                <button id="downloadQrButton" class="button secondary" type="button">Download QR</button>
+              </div>
+            </div>
+          </section>
+
+          <section id="drillingDetailsPanel" class="workflow-section" data-section="drilling" hidden>
+            <h2>Drilling and investigation details</h2>
+            <div class="coming-soon">
+              <strong>To be finalised</strong>
+              <p>This section will contain the detailed drilling and investigation records.</p>
+            </div>
+          </section>
+          <div id="layerSectionMount" class="workflow-section-mount" data-section="zones" hidden></div>
+          <section id="groundwaterPanel" class="workflow-section" data-section="groundwater" hidden>
+            <h2>Groundwater information</h2>
+            <div class="coming-soon">
+              <strong>To be finalised</strong>
+              <p>This section will contain groundwater observations and monitoring information.</p>
+            </div>
+          </section>
+          <div id="testingSectionMount" class="workflow-section-mount" data-section="parameters" hidden></div>
+          <div id="photosSectionMount" class="workflow-section-mount" data-section="images" hidden></div>
+        </div>
+        <div id="logView" class="workflow-view" role="tabpanel" aria-labelledby="logViewTab" hidden></div>
+      </section>
 
       <div class="workspace">
         <section class="panel log-panel" aria-labelledby="logHeading">
@@ -141,6 +205,9 @@
               </div>
               <button id="drawZoneButton" class="button" type="button" disabled>
                 Draw layer interval
+              </button>
+              <button id="exportPdfButton" class="button secondary" type="button">
+                Export PDF
               </button>
             </div>
           </div>
@@ -288,6 +355,12 @@
               Draw a depth interval on the core log or select an existing layer. Adjust the depth
               contacts and add the available lithology, condition, and geological descriptions.
             </p>
+            <div class="zone-list-section">
+              <h3>Logged layers</h3>
+              <div id="zoneList" class="zone-list"></div>
+              <p id="zoneListEmpty" class="empty-message">No layers added yet.</p>
+            </div>
+            <button id="addZoneButton" class="button" type="button">Add layer</button>
             <div id="zoneFormContainer" class="zone-form-container" hidden>
               <form id="zoneForm" class="edit-form">
                 <h3 id="zoneFormHeading">Describe layer</h3>
@@ -679,11 +752,6 @@
             <p id="zoneEmpty" class="empty-message">
               No layer selected. Use “Draw layer interval” on the depth view to create one.
             </p>
-            <div class="zone-list-section">
-              <h3>Logged layers</h3>
-              <div id="zoneList" class="zone-list"></div>
-              <p id="zoneListEmpty" class="empty-message">No layers added yet.</p>
-            </div>
           </section>
 
           <section
@@ -756,6 +824,8 @@
     </main>
 
     <script src="../PLT/theme.js"></script>
+    <script src="vendor/qrcode.js"></script>
+    <script src="vendor/qrcode_UTF8.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

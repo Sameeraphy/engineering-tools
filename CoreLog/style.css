@@ -128,6 +128,10 @@ a {
   margin-bottom: 26px;
 }
 
+.page-heading h1 {
+  margin-bottom: 0;
+}
+
 .eyebrow {
   margin: 0 0 8px;
   color: var(--accent-strong);
@@ -182,6 +186,204 @@ h3 {
   gap: 12px 24px;
   align-items: end;
   padding: 16px 18px;
+}
+
+.toolbar-title {
+  display: flex;
+  align-items: center;
+}
+
+.toolbar-title .eyebrow {
+  margin-bottom: 0;
+}
+
+.toolbar-title strong {
+  font-size: 1rem;
+}
+
+.workflow-shell {
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.workflow-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--page-bg);
+}
+
+.workflow-view-tabs {
+  display: flex;
+  gap: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.workflow-view-tabs .panel-tab {
+  flex: 0 1 auto;
+  border: 0;
+  border-radius: 0;
+  padding: 6px 2px;
+  white-space: nowrap;
+}
+
+.section-tab {
+  min-width: min(330px, 45vw);
+  padding: 0;
+}
+
+.section-tab select {
+  width: 100%;
+  padding: 4px 28px 4px 2px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-tab select option {
+  background: var(--page-bg);
+  color: var(--text);
+}
+
+.workflow-view-tabs .panel-tab.is-active {
+  border-bottom: 2px solid var(--text);
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+}
+
+.workflow-view-tabs .panel-tab:not(.is-active) {
+  color: var(--muted);
+}
+
+.workflow-view {
+  padding: clamp(18px, 3vw, 30px);
+}
+
+.workflow-section {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.section-heading .helper-text,
+.section-heading h2 {
+  margin-bottom: 0;
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.details-grid label {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.details-grid input,
+.details-grid select,
+.details-grid textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page-bg);
+  color: var(--text);
+  font-weight: 400;
+}
+
+.details-grid textarea {
+  resize: vertical;
+}
+
+.span-two {
+  grid-column: span 2;
+}
+
+.details-grid .location-input-row {
+  width: 100%;
+}
+
+.workflow-section > .location-hint {
+  display: block;
+  margin: 14px 0 0;
+}
+
+.coming-soon {
+  max-width: 680px;
+  padding: 28px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--page-bg);
+}
+
+.coming-soon p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+
+.qr-result {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--page-bg);
+}
+
+.qr-result img {
+  width: 180px;
+  height: 180px;
+  image-rendering: pixelated;
+}
+
+.qr-result p {
+  overflow-wrap: anywhere;
+}
+
+.workflow-section-mount > .tab-panel {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+#logView .log-panel {
+  position: static;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#logView .log-scroll {
+  max-height: 72vh;
 }
 
 .project-name-field,
@@ -446,6 +648,36 @@ h3 {
     linear-gradient(90deg, transparent 49.5%, var(--border) 50%, transparent 50.5%),
     var(--page-bg);
   touch-action: auto;
+}
+
+.zone-description {
+  position: absolute;
+  z-index: 6;
+  left: 272px;
+  display: grid;
+  width: min(680px, calc(100% - 284px));
+  min-height: 68px;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--zone-color);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--zone-color) 8%, var(--page-bg));
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.zone-description:hover {
+  border-color: color-mix(in srgb, var(--zone-color) 65%, var(--border));
+  background: color-mix(in srgb, var(--zone-color) 13%, var(--page-bg));
+}
+
+.zone-description-depth {
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
 }
 
 .core-track.is-drawing {
@@ -857,6 +1089,14 @@ h3 {
   margin-top: 20px;
 }
 
+.tab-panel > .zone-list-section {
+  margin: 0 0 18px;
+}
+
+.tab-panel > #addZoneButton {
+  margin-bottom: 14px;
+}
+
 .core-run-summary {
   margin: 14px 0;
   padding: 12px;
@@ -1231,8 +1471,26 @@ h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .workflow-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .log-scroll {
     max-height: 58vh;
+  }
+
+  .core-track {
+    width: 130px;
+  }
+
+  .zone-description {
+    left: 205px;
+    width: calc(100% - 215px);
   }
 }
 
@@ -1271,9 +1529,56 @@ h3 {
     flex: 1;
   }
 
+  .workflow-view {
+    padding: 16px 12px;
+  }
+
+  .workflow-view-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .section-tab {
+    min-width: 0;
+  }
+
+  .section-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .details-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .span-two {
+    grid-column: auto;
+  }
+
+  .location-input-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .qr-result {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .log-panel,
   .editor-panel {
     padding: 14px;
+  }
+
+  .core-track {
+    width: 84px;
+  }
+
+  .zone-description {
+    left: 158px;
+    width: calc(100% - 166px);
+    padding: 7px 8px;
+    font-size: 0.72rem;
   }
 
   .panel-heading {

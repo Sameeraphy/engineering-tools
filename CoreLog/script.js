@@ -115,6 +115,20 @@ const CRS_OPTIONS = {
   "wgs84": { label: "WGS84 latitude / longitude", epsg: 4326 },
 };
 const LEGACY_ZONE_55_CRS = "GDA2020 / MGA Zone 55";
+const BOREHOLE_DETAIL_FIELDS = [
+  "projectNumber",
+  "boreholeId",
+  "drillingStartTime",
+  "drillingCompletionDate",
+  "drillingContractor",
+  "driller",
+  "loggedBy",
+  "checkedBy",
+  "boreholeDiameter",
+  "inclination",
+  "finalDepth",
+  "terminationReason",
+];
 
 const get = (id) => document.getElementById(id);
 const elements = {
@@ -124,6 +138,24 @@ const elements = {
   groundLevelRl: get("groundLevelRl"),
   elevationDatum: get("elevationDatum"),
   useGpsButton: get("useGpsButton"),
+  workflowSection: get("workflowSection"),
+  detailsView: get("detailsView"),
+  detailsViewTab: get("detailsViewTab"),
+  logView: get("logView"),
+  logViewTab: get("logViewTab"),
+  boreholeDetailsPanel: get("boreholeDetailsPanel"),
+  drillingDetailsPanel: get("drillingDetailsPanel"),
+  groundwaterPanel: get("groundwaterPanel"),
+  layerSectionMount: get("layerSectionMount"),
+  testingSectionMount: get("testingSectionMount"),
+  photosSectionMount: get("photosSectionMount"),
+  generateQrButton: get("generateQrButton"),
+  downloadQrButton: get("downloadQrButton"),
+  qrResult: get("qrResult"),
+  boreholeQr: get("boreholeQr"),
+  qrBoreholeLabel: get("qrBoreholeLabel"),
+  qrStatus: get("qrStatus"),
+  boreholeDetails: Object.fromEntries(BOREHOLE_DETAIL_FIELDS.map((field) => [field, get(field)])),
   exportPdfButton: get("exportPdfButton"),
   pdfReport: get("pdfReport"),
   projectStatus: get("projectStatus"),
@@ -181,6 +213,7 @@ const elements = {
   deleteCoreRunButton: get("deleteCoreRunButton"),
   coreRunList: get("coreRunList"),
   coreRunEmpty: get("coreRunEmpty"),
+  addZoneButton: get("addZoneButton"),
   zoneFormContainer: get("zoneFormContainer"),
   zoneForm: get("zoneForm"),
   zoneFormHeading: get("zoneFormHeading"),
@@ -241,6 +274,7 @@ const decodedImages = new Map();
 function createProject(name = "New borehole") {
   return {
     version: 1,
+    qrId: createId(),
     name,
     location: "",
     locationSource: "",
@@ -249,6 +283,7 @@ function createProject(name = "New borehole") {
     coordinates: null,
     groundLevelRl: 0,
     elevationDatum: "",
+    details: Object.fromEntries(BOREHOLE_DETAIL_FIELDS.map((field) => [field, ""])),
     images: [],
     runs: [],
     coreRuns: [],
@@ -265,6 +300,58 @@ function createId() {
 function announce(message, kind = "info") {
   elements.projectStatus.textContent = message;
   elements.projectStatus.dataset.kind = kind;
+}
+
+function boreholeQrPayload() {
+  return JSON.stringify({
+    id: project.qrId,
+    projectName: project.name,
+    projectNumber: project.details.projectNumber,
+    boreholeId: project.details.boreholeId,
+    location: project.location,
+    coordinateSystem: CRS_OPTIONS[project.locationReference]?.label || "",
+    coordinates: project.coordinates,
+    groundRl: project.groundLevelRl,
+    drillingStartTime: project.details.drillingStartTime,
+    drillingCompletionDate: project.details.drillingCompletionDate,
+    drillingContractor: project.details.drillingContractor,
+    driller: project.details.driller,
+    loggedBy: project.details.loggedBy,
+    checkedBy: project.details.checkedBy,
+    boreholeDiameterMm: project.details.boreholeDiameter,
+    inclinationDegrees: project.details.inclination,
+    finalDepthM: project.details.finalDepth,
+    terminationReason: project.details.terminationReason,
+  });
+}
+
+function generateBoreholeQr() {
+  if (!window.qrcode) {
+    announce("The QR generator could not be loaded. Refresh the page and try again.", "error");
+    return;
+  }
+  try {
+    const code = qrcode(0, "L");
+    code.addData(boreholeQrPayload());
+    code.make();
+    elements.boreholeQr.src = code.createDataURL(6, 4);
+    elements.qrBoreholeLabel.textContent =
+      project.details.boreholeId || project.name || "Borehole identity QR";
+    elements.qrStatus.textContent = `Unique identifier: ${project.qrId}`;
+    elements.qrResult.hidden = false;
+    announce("Borehole QR generated from the current details.", "success");
+  } catch (error) {
+    announce(`Could not generate the QR: ${error.message}`, "error");
+  }
+}
+
+function downloadBoreholeQr() {
+  if (!elements.boreholeQr.src) return;
+  const link = document.createElement("a");
+  link.href = elements.boreholeQr.src;
+  link.download = `${project.details.boreholeId || project.name || "borehole"}-qr.gif`
+    .replace(/[^a-z0-9-_.]+/gi, "-");
+  link.click();
 }
 
 function openDatabase() {
@@ -457,6 +544,7 @@ function normalizeProject(value) {
           : "mga-auto";
   return {
     ...value,
+    qrId: typeof value.qrId === "string" && value.qrId ? value.qrId : createId(),
     location,
     locationSource,
     locationCrs:
@@ -470,6 +558,12 @@ function normalizeProject(value) {
         : null,
     groundLevelRl: Number.isFinite(value.groundLevelRl) ? value.groundLevelRl : 0,
     elevationDatum: typeof value.elevationDatum === "string" ? value.elevationDatum : "",
+    details: Object.fromEntries(
+      BOREHOLE_DETAIL_FIELDS.map((field) => [
+        field,
+        typeof value.details?.[field] === "string" ? value.details[field] : "",
+      ]),
+    ),
     runs: value.runs.map(normalizePhotoRow),
     coreRuns: Array.isArray(value.coreRuns) ? value.coreRuns : [],
     zones: value.zones.map(normalizeZone),
@@ -549,6 +643,10 @@ function renderAll() {
   elements.projectCrs.value = project.locationReference || "mga-auto";
   elements.groundLevelRl.value = Number.isFinite(project.groundLevelRl) ? project.groundLevelRl : 0;
   elements.elevationDatum.value = project.elevationDatum || "";
+  for (const [field, input] of Object.entries(elements.boreholeDetails)) {
+    input.value = project.details[field] || "";
+  }
+  elements.qrResult.hidden = true;
   renderPhotoList();
   renderPhotoEditor();
   renderRunList();
@@ -832,19 +930,56 @@ function renderZoneList() {
   }
 }
 
+function setupWorkflowLayout() {
+  const workspace = document.querySelector(".workspace");
+  const logPanel = document.querySelector(".log-panel");
+  const editorPanel = document.querySelector(".editor-panel");
+
+  elements.layerSectionMount.append(elements.zonesPanel);
+  elements.testingSectionMount.append(elements.parametersPanel);
+  elements.photosSectionMount.append(elements.imagesPanel);
+  elements.logView.append(logPanel);
+  workspace.remove();
+  editorPanel.remove();
+
+  const sectionHeadings = [
+    [elements.zonesPanel, "Layer details"],
+    [elements.parametersPanel, "Samples and in-situ testing"],
+    [elements.imagesPanel, "Core tray photos"],
+  ];
+  sectionHeadings.forEach(([panel, heading]) => {
+    panel.querySelector("h2").textContent = heading;
+  });
+}
+
+function setWorkflowView(viewName) {
+  const showDetails = viewName === "details";
+  elements.detailsView.hidden = !showDetails;
+  elements.logView.hidden = showDetails;
+  elements.detailsViewTab.classList.toggle("is-active", showDetails);
+  elements.logViewTab.classList.toggle("is-active", !showDetails);
+  elements.detailsViewTab.setAttribute("aria-selected", String(showDetails));
+  elements.logViewTab.setAttribute("aria-selected", String(!showDetails));
+  if (!showDetails) void renderLog();
+}
+
 function setActivePanel(panelName) {
-  const showImages = panelName === "images";
-  const showZones = panelName === "zones";
-  const showParameters = panelName === "parameters";
-  elements.imagesTab.classList.toggle("is-active", showImages);
-  elements.zonesTab.classList.toggle("is-active", showZones);
-  elements.parametersTab.classList.toggle("is-active", showParameters);
-  elements.imagesTab.setAttribute("aria-selected", String(showImages));
-  elements.zonesTab.setAttribute("aria-selected", String(showZones));
-  elements.parametersTab.setAttribute("aria-selected", String(showParameters));
-  elements.imagesPanel.hidden = !showImages;
-  elements.zonesPanel.hidden = !showZones;
-  elements.parametersPanel.hidden = !showParameters;
+  elements.workflowSection.value = panelName;
+  const sections = [
+    elements.boreholeDetailsPanel,
+    elements.drillingDetailsPanel,
+    elements.layerSectionMount,
+    elements.groundwaterPanel,
+    elements.testingSectionMount,
+    elements.photosSectionMount,
+  ];
+  sections.forEach((section) => {
+    section.hidden = section.dataset.section !== panelName;
+  });
+  elements.imagesPanel.hidden = panelName !== "images";
+  elements.zonesPanel.hidden = panelName !== "zones";
+  elements.parametersPanel.hidden = panelName !== "parameters";
+  setWorkflowView("details");
 }
 
 function setSelectOptions(select, options, placeholder = true) {
@@ -937,6 +1072,74 @@ function zoneDisplayName(zone) {
     .join(" · ") || "Soil layer";
 }
 
+function sentence(value) {
+  const text = String(value || "").trim();
+  if (!text) return "";
+  return `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/[.;]$/, "")}.`;
+}
+
+function zoneDescription(zone) {
+  if (zone.layerType === "soil") {
+    const composition = [
+      zone.soilOrigin && zone.soilOrigin.toLowerCase(),
+      zone.soilSecondaryComponent && zone.soilSecondaryComponent.toLowerCase(),
+      zone.soilPrimaryComponent && zone.soilPrimaryComponent.toLowerCase(),
+      zone.soilClassification && `(${zone.soilClassification})`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const clauses = [
+      composition,
+      zone.soilMinorComponent && zone.soilMinorComponent.toLowerCase(),
+      zone.soilColour && `${zone.soilColour.toLowerCase()}`,
+      zone.soilMoistureCondition && zone.soilMoistureCondition.toLowerCase(),
+      zone.soilConsistency && `consistency ${zone.soilConsistency}`,
+      zone.soilRelativeDensity && `relative density ${zone.soilRelativeDensity}`,
+    ].filter(Boolean);
+    const properties = [
+      ["Soil texture", zone.soilTextureGroup === "coarse" ? "Coarse grained soil" : zone.soilTextureGroup === "fine" ? "Fine grained soil" : ""],
+      ["Organic content", zone.soilOrganicContent],
+      ["Carbonate content", zone.soilCarbonateContent],
+      ["Plasticity", zone.soilPlasticity],
+      ["Particle characteristics", zone.soilParticleCharacteristics],
+      ["Particle shape", zone.soilParticleShape],
+      ["Strength behaviour", zone.soilStrengthType === "cohesive" ? "Cohesive soil" : zone.soilStrengthType === "non-cohesive" ? "Non-cohesive soil" : ""],
+      ["Cementation", zone.soilCementation],
+      ["Zoning", zone.soilZoning],
+      ["Defects", zone.soilDefects],
+      ["Mixed soils", zone.soilMixed],
+    ].filter(([, value]) => value);
+    return [
+      sentence(clauses.join(", ")),
+      ...properties.map(([label, value]) => `${label}: ${value}.`),
+      sentence(zone.soilNote),
+    ].filter(Boolean).join(" ");
+  }
+
+  const opening = [
+    zone.rockName,
+    zone.grainSizeAndType && zone.grainSizeAndType.toLowerCase(),
+    zone.colour && zone.colour.toLowerCase(),
+  ].filter(Boolean).join(", ");
+  const properties = [
+    ["Texture and fabric", zone.textureFabric],
+    ["Features, inclusions and minor components", zone.featuresInclusionsMinorComponents],
+    ["Moisture", zone.moistureContent],
+    ["Durability", zone.durability],
+    ["Rock material strength", zone.rockMaterialStrength],
+    ["Degree of weathering", zone.degreeWeathering],
+    ["Degree of alteration", zone.degreeAlteration],
+    ["Defects", zone.descriptionOfDefects],
+    ["Stratigraphic unit", zone.stratigraphicUnit],
+    ["Geological structure", zone.geologicalStructure],
+  ].filter(([, value]) => value);
+  return [
+    sentence(opening || "Unnamed rock layer"),
+    ...properties.map(([label, value]) => `${label}: ${value.replace(/[.;]$/, "")}.`),
+    sentence(zone.note),
+  ].filter(Boolean).join(" ");
+}
+
 function renderZoneForm() {
   const zone = draftZone || project.zones.find((entry) => entry.id === selectedZoneId);
   elements.zoneFormContainer.hidden = !zone;
@@ -963,6 +1166,7 @@ function renderZoneForm() {
 function renderZoneBlocks() {
   const entries = project.zones.map((zone) => ({ zone, draft: false }));
   if (draftZone) entries.push({ zone: draftZone, draft: true });
+  elements.logDiagram.querySelectorAll(".zone-description").forEach((item) => item.remove());
 
   for (const [index, entry] of entries.entries()) {
     const { zone, draft } = entry;
@@ -989,7 +1193,36 @@ function renderZoneBlocks() {
       });
     }
     elements.coreTrack.append(block);
+
+    if (!draft) {
+      const description = document.createElement("button");
+      description.type = "button";
+      description.className = "zone-description";
+      description.style.top = `${zone.topDepth * pixelsPerMetre}px`;
+      description.style.setProperty("--zone-color", ZONE_COLOURS[index % ZONE_COLOURS.length]);
+      const depth = document.createElement("strong");
+      depth.className = "zone-description-depth";
+      depth.textContent = `${zone.topDepth.toFixed(2)}–${zone.bottomDepth.toFixed(2)} m`;
+      const text = document.createElement("span");
+      text.textContent = zoneDescription(zone);
+      description.append(depth, text);
+      description.addEventListener("click", () => selectZone(zone.id));
+      elements.logDiagram.append(description);
+    }
   }
+  window.requestAnimationFrame(() => {
+    let previousBottom = -8;
+    for (const description of elements.logDiagram.querySelectorAll(".zone-description")) {
+      const desiredTop = Number.parseFloat(description.style.top) || 0;
+      const top = Math.max(desiredTop, previousBottom + 8);
+      description.style.top = `${top}px`;
+      previousBottom = top + description.offsetHeight;
+    }
+    if (previousBottom > 0) {
+      const currentHeight = Number.parseFloat(elements.logDiagram.style.height) || 0;
+      elements.logDiagram.style.height = `${Math.max(currentHeight, previousBottom + 8)}px`;
+    }
+  });
 }
 
 function sourcePixelsPerMetre() {
@@ -1047,6 +1280,7 @@ function setLogZoom(nextZoom) {
 
 function renderLog() {
   const token = ++logRenderToken;
+  elements.logDiagram.querySelectorAll(".zone-description").forEach((item) => item.remove());
   if (project.runs.length === 0) zoomFactor = 1;
   pixelsPerMetre = Math.round(sourcePixelsPerMetre() * zoomFactor);
   updateZoomControls();
@@ -1065,7 +1299,7 @@ function renderLog() {
   elements.coreTrack.replaceChildren();
   elements.coreTrack.style.height = `${height}px`;
   elements.drawZoneButton.disabled = project.runs.length === 0;
-  elements.logEmpty.hidden = project.runs.length > 0;
+  elements.logEmpty.hidden = project.runs.length > 0 || project.zones.length > 0;
 
   for (let index = 0; index <= tickCount; index += 1) {
     const depth = Math.round(index * tickStep * 100) / 100;
@@ -1465,6 +1699,32 @@ function renderZoneDraft() {
   void renderLog();
 }
 
+function openManualZone() {
+  const topDepth = project.zones.reduce(
+    (depth, zone) => Math.max(depth, zone.bottomDepth),
+    0,
+  );
+  if (topDepth >= MAX_DEPTH) {
+    announce("The borehole has already reached the maximum supported depth of 500 m.", "error");
+    return;
+  }
+  selectedZoneId = null;
+  draftZone = {
+    id: createId(),
+    topDepth,
+    bottomDepth: Math.min(topDepth + 1, MAX_DEPTH),
+    layerType: "rock",
+    rockName: "",
+    ...EMPTY_ZONE_DETAILS,
+    ...Object.fromEntries(SOIL_DETAIL_FIELDS.map((field) => [field, ""])),
+  };
+  setActivePanel("zones");
+  renderZoneForm();
+  void renderLog();
+  elements.zoneTopDepth.focus();
+  elements.zoneTopDepth.select();
+}
+
 function saveZone(event) {
   event.preventDefault();
   const topDepth = Number(elements.zoneTopDepth.value);
@@ -1549,7 +1809,6 @@ function setZoneDrawing(enabled) {
     setMarkingMode(false);
     pendingCrop = null;
     elements.runForm.hidden = true;
-    setActivePanel("zones");
   }
   elements.coreTrack.classList.toggle("is-drawing", enabled);
   elements.drawZoneButton.setAttribute("aria-pressed", String(enabled));
@@ -1628,7 +1887,7 @@ async function newProject() {
   draftZone = null;
   setMarkingMode(false);
   setZoneDrawing(false);
-  setActivePanel("images");
+  setActivePanel("details");
   renderAll();
   try {
     await persistProject();
@@ -1661,6 +1920,7 @@ async function exportProject() {
     const exportDocument = {
       schema: "sameera-core-log",
       version: 1,
+      qrId: project.qrId,
       name: project.name,
       location: project.location,
       locationSource: project.locationSource,
@@ -1669,6 +1929,7 @@ async function exportProject() {
       coordinates: project.coordinates,
       groundLevelRl: project.groundLevelRl,
       elevationDatum: project.elevationDatum,
+      details: project.details,
       images,
       runs: project.runs,
       coreRuns: project.coreRuns,
@@ -1678,7 +1939,7 @@ async function exportProject() {
     const url = URL.createObjectURL(file);
     const link = window.document.createElement("a");
     link.href = url;
-    link.download = `${project.name.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "borehole"}.json`;
+    link.download = `${project.name.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "borehole"}.bhlog`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     announce("Borehole exported with its photos and log data.", "success");
@@ -2060,7 +2321,16 @@ async function importProject(file) {
   if (file.size > MAX_PROJECT_BYTES) {
     throw new Error("Borehole file is larger than 150 MB.");
   }
-  const document = JSON.parse(await file.text());
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  if (!["bhlog", "json"].includes(extension)) {
+    throw new Error("Choose a .bhlog borehole file.");
+  }
+  let document;
+  try {
+    document = JSON.parse(await file.text());
+  } catch {
+    throw new Error("The selected borehole file is not valid or may be corrupted.");
+  }
   if (
     !document ||
     document.schema !== "sameera-core-log" ||
@@ -2098,6 +2368,7 @@ async function importProject(file) {
   });
   const candidate = normalizeProject({
     version: 1,
+    qrId: document.qrId,
     name: typeof document.name === "string" ? document.name.slice(0, 100) : "Imported borehole",
     location: typeof document.location === "string" ? document.location.slice(0, 200) : "",
     locationSource: document.locationSource,
@@ -2106,6 +2377,7 @@ async function importProject(file) {
     coordinates: document.coordinates,
     groundLevelRl: document.groundLevelRl,
     elevationDatum: document.elevationDatum,
+    details: document.details,
     images,
     runs: document.runs,
     coreRuns: Array.isArray(document.coreRuns) ? document.coreRuns : [],
@@ -2156,7 +2428,7 @@ async function handleProjectImport(file) {
     selectedZoneId = null;
     pendingCrop = null;
     draftZone = null;
-    setActivePanel("images");
+    setActivePanel("details");
     renderAll();
     await persistProject();
     announce("Borehole imported and saved in this browser.", "success");
@@ -2389,10 +2661,24 @@ elements.elevationDatum.addEventListener("input", () => {
   project.elevationDatum = elements.elevationDatum.value.trim().slice(0, 60);
   queueSave();
 });
+for (const [field, input] of Object.entries(elements.boreholeDetails)) {
+  input.addEventListener("input", () => {
+    project.details[field] = input.value;
+    elements.qrResult.hidden = true;
+    queueSave();
+  });
+}
 elements.useGpsButton.addEventListener("click", useCurrentGpsLocation);
+elements.generateQrButton.addEventListener("click", generateBoreholeQr);
+elements.downloadQrButton.addEventListener("click", downloadBoreholeQr);
 elements.exportPdfButton.addEventListener("click", () => {
   void exportPdf();
 });
+elements.workflowSection.addEventListener("change", () => {
+  setActivePanel(elements.workflowSection.value);
+});
+elements.detailsViewTab.addEventListener("click", () => setWorkflowView("details"));
+elements.logViewTab.addEventListener("click", () => setWorkflowView("log"));
 
 elements.newProjectButton.addEventListener("click", () => {
   void newProject();
@@ -2436,6 +2722,7 @@ elements.resetZoomButton.addEventListener("click", () => {
 elements.imagesTab.addEventListener("click", () => setActivePanel("images"));
 elements.zonesTab.addEventListener("click", () => setActivePanel("zones"));
 elements.parametersTab.addEventListener("click", () => setActivePanel("parameters"));
+elements.addZoneButton.addEventListener("click", openManualZone);
 elements.zoneForm.addEventListener("submit", saveZone);
 elements.cancelZoneButton.addEventListener("click", cancelZoneEdit);
 elements.deleteZoneButton.addEventListener("click", deleteSelectedZone);
@@ -2516,4 +2803,6 @@ elements.coreTrack.addEventListener("pointercancel", () => {
   elements.coreTrack.querySelector(".zone-selection")?.remove();
 });
 
+setupWorkflowLayout();
+setActivePanel("details");
 loadProject();
