@@ -313,7 +313,7 @@ function boreholeQrPayload() {
     coordinates: project.coordinates,
     groundRl: project.groundLevelRl,
     drillingStartTime: project.details.drillingStartTime,
-    drillingCompletionDate: project.details.drillingCompletionDate,
+    drillingCompletionTime: project.details.drillingCompletionDate,
     drillingContractor: project.details.drillingContractor,
     driller: project.details.driller,
     loggedBy: project.details.loggedBy,
@@ -561,7 +561,11 @@ function normalizeProject(value) {
     details: Object.fromEntries(
       BOREHOLE_DETAIL_FIELDS.map((field) => [
         field,
-        typeof value.details?.[field] === "string" ? value.details[field] : "",
+        typeof value.details?.[field] !== "string"
+          ? ""
+          : field === "drillingCompletionDate" && /^\d{4}-\d{2}-\d{2}$/.test(value.details[field])
+            ? `${value.details[field]}T00:00`
+            : value.details[field],
       ]),
     ),
     runs: value.runs.map(normalizePhotoRow),
