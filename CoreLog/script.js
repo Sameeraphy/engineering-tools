@@ -134,6 +134,7 @@ const get = (id) => document.getElementById(id);
 let deferredInstallPrompt = null;
 const elements = {
   installAppButton: get("installAppButton"),
+  iosInstallDialog: get("iosInstallDialog"),
   projectName: get("projectName"),
   projectLocation: get("projectLocation"),
   projectCrs: get("projectCrs"),
@@ -2817,9 +2818,16 @@ window.addEventListener("beforeinstallprompt", (event) => {
 
 elements.installAppButton.addEventListener("click", async () => {
   if (!deferredInstallPrompt) {
-    announce(
-      "To install on mobile, open your browser menu and choose Add to Home Screen or Install app.",
-    );
+    const isIos =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (isIos && elements.iosInstallDialog?.showModal) {
+      elements.iosInstallDialog.showModal();
+    } else {
+      announce(
+        "Open your browser menu and choose Install app or Add to Home Screen.",
+      );
+    }
     return;
   }
   deferredInstallPrompt.prompt();

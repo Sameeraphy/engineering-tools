@@ -45,6 +45,30 @@
       </button>
     </header>
 
+    <dialog id="iosInstallDialog" class="install-dialog">
+      <form method="dialog">
+        <div class="install-dialog-heading">
+          <span class="install-icon" aria-hidden="true">↓</span>
+          <div>
+            <p class="eyebrow">iPhone and iPad</p>
+            <h2>Install Borehole Log Builder</h2>
+          </div>
+          <button class="dialog-close" value="cancel" aria-label="Close install instructions">×</button>
+        </div>
+        <ol class="install-steps">
+          <li>Open this page in <strong>Safari</strong>.</li>
+          <li>Tap the <strong>Share</strong> button in the Safari toolbar.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong>. The app icon will appear on your Home Screen.</li>
+        </ol>
+        <p class="install-note">
+          Apple requires the Add to Home Screen action to be completed through Safari. If the page
+          is open in another iPhone browser, copy the address and open it in Safari.
+        </p>
+        <button class="button install-dialog-done" value="done">Done</button>
+      </form>
+    </dialog>
+
     <main class="tool-shell">
       <header class="page-heading">
         <p class="eyebrow">Geotechnical engineering</p>
