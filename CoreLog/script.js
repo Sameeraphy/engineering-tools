@@ -131,7 +131,9 @@ const BOREHOLE_DETAIL_FIELDS = [
 ];
 
 const get = (id) => document.getElementById(id);
+let deferredInstallPrompt = null;
 const elements = {
+  installAppButton: get("installAppButton"),
   projectName: get("projectName"),
   projectLocation: get("projectLocation"),
   projectCrs: get("projectCrs"),
@@ -2806,6 +2808,48 @@ elements.coreTrack.addEventListener("pointercancel", () => {
   zoneDragStart = null;
   elements.coreTrack.querySelector(".zone-selection")?.remove();
 });
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  elements.installAppButton.hidden = false;
+});
+
+elements.installAppButton.addEventListener("click", async () => {
+  if (!deferredInstallPrompt) {
+    announce(
+      "To install on mobile, open your browser menu and choose Add to Home Screen or Install app.",
+    );
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  announce(
+    outcome === "accepted"
+      ? "Borehole Log Builder installation started."
+      : "Installation was cancelled.",
+    outcome === "accepted" ? "success" : "info",
+  );
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  elements.installAppButton.hidden = true;
+  announce("Borehole Log Builder is installed and ready to use.", "success");
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+      console.warn("Could not enable offline app support.", error);
+    });
+  });
+}
+
+if (window.matchMedia("(display-mode: standalone)").matches) {
+  elements.installAppButton.hidden = true;
+}
 
 setupWorkflowLayout();
 setActivePanel("details");

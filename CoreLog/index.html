@@ -3,11 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#6254c7" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Borehole Log" />
     <meta
       name="description"
       content="Build a depth-scaled photographic rock core log in your browser."
     />
     <title>Borehole Log Builder | Sameera Jayathunge</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="style.css?v=3" />
     <script>
       let savedTheme = null;
@@ -33,6 +40,9 @@
         <a href="../">Engineering tools</a>
       </nav>
       <button id="themeToggle" class="theme-toggle" type="button">Dark mode</button>
+      <button id="installAppButton" class="install-app-button" type="button">
+        Install app
+      </button>
     </header>
 
     <main class="tool-shell">

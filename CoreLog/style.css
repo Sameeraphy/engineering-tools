@@ -118,6 +118,17 @@ a {
   font-size: 13px;
 }
 
+.install-app-button {
+  flex-shrink: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .tool-shell {
   width: min(100% - 48px, 1600px);
   margin: 0 auto;
@@ -1509,6 +1520,10 @@ h3 {
     order: 3;
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .install-app-button {
+    order: 4;
   }
 
   .project-toolbar {
