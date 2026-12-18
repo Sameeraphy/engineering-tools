@@ -42,7 +42,13 @@
         </div>
         <div class="header-actions">
           <label class="button" for="boreholeInput">Import boreholes</label>
-          <input id="boreholeInput" class="visually-hidden" type="file" accept=".json,application/json" multiple />
+          <input
+            id="boreholeInput"
+            class="visually-hidden"
+            type="file"
+            accept=".bhlog,.json,application/json"
+            multiple
+          />
           <button id="clearButton" class="button secondary" type="button" disabled>Clear all</button>
         </div>
       </header>
@@ -65,7 +71,7 @@
           <div id="importMessage" class="import-message" role="status" aria-live="polite"></div>
           <div id="emptyList" class="empty-list">
             <strong>Build a site model</strong>
-            <span>Import exported `.json` files from the Borehole Log Builder.</span>
+            <span>Import exported `.bhlog` or legacy `.json` files from the Borehole Log Builder.</span>
           </div>
           <div id="boreholeList" class="borehole-list"></div>
 

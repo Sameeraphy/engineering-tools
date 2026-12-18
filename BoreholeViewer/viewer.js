@@ -191,7 +191,7 @@ function normaliseBorehole(document, fileName) {
   return {
     id: createId(),
     fileName,
-    name: String(document.name || fileName.replace(/\.json$/i, "")),
+    name: String(document.name || fileName.replace(/\.(?:bhlog|json)$/i, "")),
     coordinates: {
       ...coordinates,
       type: crs.type,
@@ -218,7 +218,16 @@ async function importFiles(files) {
   const errors = [];
   for (const file of files) {
     try {
-      const document = JSON.parse(await file.text());
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      if (!["bhlog", "json"].includes(extension)) {
+        throw new Error(`${file.name}: choose a .bhlog or .json borehole file.`);
+      }
+      let document;
+      try {
+        document = JSON.parse(await file.text());
+      } catch {
+        throw new Error(`${file.name}: the borehole file is not valid or may be corrupted.`);
+      }
       imported.push(normaliseBorehole(document, file.name));
     } catch (error) {
       errors.push(error.message);
